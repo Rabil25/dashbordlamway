@@ -119,13 +119,15 @@ const KODP_CLUSTER = {
   'PRINGSEWU': ['LAMPUNG TIMUR', 'PRINGSEWU', 'PESAWARAN'],
   'TULANG BAWANG': ['TULANG BAWANG', 'TULANG BAWANG BARAT'],
 };
-function kodpKml(list) {
+function kodpCluster(kab) { return Object.keys(KODP_CLUSTER).find(c => KODP_CLUSTER[c].includes(String(kab).toUpperCase())) || 'DI LUAR CLUSTER'; }
+const KODP_URUT = [...Object.keys(KODP_CLUSTER), 'DI LUAR CLUSTER'];
+function kodpKml(list, pilih) {
   const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const cl = kab => Object.keys(KODP_CLUSTER).find(c => KODP_CLUSTER[c].includes(String(kab).toUpperCase())) || 'DI LUAR CLUSTER';
+  const cl = kodpCluster;
   const style = (id, c) => `<Style id="${id}"><IconStyle><color>${c}</color><scale>1.3</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`;
   const grup = {};
-  list.forEach(o => { if (!KODP_WARNA[o.occ]) return; (grup[cl(o.kab)] = grup[cl(o.kab)] || []).push(o); });
-  const urut = [...Object.keys(KODP_CLUSTER), 'DI LUAR CLUSTER'].filter(c => grup[c]);
+  list.forEach(o => { if (!KODP_WARNA[o.occ]) return; if (pilih && !pilih.includes(cl(o.kab))) return; (grup[cl(o.kab)] = grup[cl(o.kab)] || []).push(o); });
+  const urut = KODP_URUT.filter(c => grup[c]);
   const pm = (o, c) => {
     const f = [['ODP', o.odp], ['Cluster', c], ['Kabupaten', o.kab], ['Kecamatan', o.kec], ['Desa', o.desa], ['Okupansi', o.occ],
       ['Available', o.avai], ['Used', o.used], ['Reserve', o.rsv], ['Rusak', o.rsk], ['Total IS', o.is],
@@ -141,7 +143,7 @@ function kodpKml(list) {
     '</Document></kml>';
 }
 
-if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate, kodpConvert, kodpKml };
+if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate, kodpConvert, kodpKml, kodpCluster };
 
 // ── Halaman ──
 // Data besar disimpan DI LUAR Alpine (supaya tidak diawasi Alpine → jauh lebih cepat)
@@ -149,7 +151,7 @@ let _kodpIdx = null, _kodpHasil = null, _kodpFile = null;
 
 function konversiOdpData() {
   return {
-    adaFile: false, status: '', busy: false, hasil: null,
+    adaFile: false, status: '', busy: false, hasil: null, pilihCl: [],
 
     async _lib(url, name) {
       if (window[name]) return window[name];
@@ -184,7 +186,10 @@ function konversiOdpData() {
         _kodpHasil = h;
         h.kabList = Object.entries(h.perKab).sort((a, b) => b[1] - a[1]);
         this.hasil = { detik: ((performance.now() - t0) / 1000).toFixed(1), total: rows.length,
-          masuk: h.out.length, cek: h.cek.length, kabList: h.kabList };
+          masuk: h.out.length, cek: h.cek.length, kabList: h.kabList, clList: (() => {
+            const n = {}; h.kml.forEach(o => { if (KODP_WARNA[o.occ]) { const c = kodpCluster(o.kab); n[c] = (n[c] || 0) + 1; } });
+            return KODP_URUT.filter(c => n[c]).map(c => [c, n[c]]); })() };
+        this.pilihCl = this.hasil.clList.map(c => c[0]);
         this.status = '';
       } catch (e) { this.status = '❌ ' + e.message; }
       this.busy = false;
@@ -195,12 +200,14 @@ function konversiOdpData() {
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'odp.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
     async unduhKmz() {
-      const h = _kodpHasil; if (!h) return;
+      const h = _kodpHasil; if (!h || !this.pilihCl.length) return;
       const JSZip = await this._lib('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip');
-      const zip = new JSZip(); zip.file('doc.kml', kodpKml(h.kml));
+      const zip = new JSZip(); zip.file('doc.kml', kodpKml(h.kml, this.pilihCl));
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
       const t = new Date(), tgl = String(t.getDate()).padStart(2, '0') + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + t.getFullYear();
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ODP_Lampung_${tgl}.kmz`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      const semua = this.pilihCl.length === this.hasil.clList.length;
+      const nama = semua ? 'Lampung' : this.pilihCl.map(c => c.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()).replace(/\s+/g, '')).join('_');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ODP_${nama}_${tgl}.kmz`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
     unduhCek() {
       const h = _kodpHasil; if (!h || !window.XLSX) return;

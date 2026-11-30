@@ -3056,9 +3056,25 @@
               </div>
               <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
                 <button type="button" class="btn" @click="unduhJson()">⬇ Unduh odp.json</button>
-                <button type="button" class="btn" @click="unduhKmz()">⬇ Unduh KMZ (Google Earth)</button>
                 <button type="button" class="btn" @click="unduhCek()">⬇ Unduh daftar ODP yang perlu dicek (Excel)</button>
               </div>
+            </div>
+            <div class="card" style="padding:16px;margin-bottom:14px">
+              <div style="font-weight:600;margin-bottom:8px">Unduh KMZ untuk Google Earth — pilih cluster</div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px 16px;font-size:13px">
+                <template x-for="c in hasil.clList" :key="c[0]">
+                  <label style="display:flex;align-items:center;gap:6px;cursor:pointer">
+                    <input type="checkbox" :value="c[0]" x-model="pilihCl">
+                    <span x-text="c[0].toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()) + ' (' + c[1].toLocaleString('id') + ' ODP)'"></span>
+                  </label>
+                </template>
+              </div>
+              <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;align-items:center">
+                <button type="button" class="btn" @click="pilihCl = hasil.clList.map(c => c[0])">Pilih semua</button>
+                <button type="button" class="btn" @click="pilihCl = []">Kosongkan</button>
+                <button type="button" class="btn" @click="unduhKmz()" :disabled="!pilihCl.length">⬇ Unduh KMZ (<span x-text="pilihCl.length"></span> cluster)</button>
+              </div>
+              <div style="font-size:11px;color:var(--text-3);margin-top:8px">Satu file berisi semua cluster yang dicentang, dengan folder terpisah per cluster. ODP berstatus ANOMALY tidak dimasukkan.</div>
             </div>
             <div class="card" style="padding:16px">
               <div style="font-weight:600;margin-bottom:8px">Jumlah ODP per kabupaten</div>
