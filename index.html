@@ -3056,8 +3056,10 @@
               </div>
               <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
                 <button type="button" class="btn" @click="unduhJson()">⬇ Unduh odp.json</button>
+                <button type="button" class="btn" @click="pasangKeDashboard()" :disabled="pasang.startsWith('⏳')" style="font-weight:700">🚀 Pasang ke dashboard</button>
                 <button type="button" class="btn" @click="unduhCek()">⬇ Unduh daftar ODP yang perlu dicek (Excel)</button>
               </div>
+              <div x-show="pasang" x-text="pasang" style="font-size:12px;margin-top:10px"></div>
             </div>
             <div class="card" style="padding:16px;margin-bottom:14px">
               <div style="font-weight:600;margin-bottom:8px">Unduh KMZ untuk Google Earth — pilih cluster</div>

@@ -209,6 +209,27 @@ function konversiOdpData() {
       const nama = semua ? 'Lampung' : this.pilihCl.map(c => c.toLowerCase().replace(/(^|\s)\S/g, x => x.toUpperCase()).replace(/\s+/g, '')).join('_');
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ODP_${nama}_${tgl}.kmz`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
+    // Pasang ke dashboard: kirim ke /api/odp-publish → commit ke GitHub → Vercel pasang ulang
+    pasang: '',
+    async pasangKeDashboard() {
+      const h = _kodpHasil; if (!h) return;
+      const AKTIF = ['LAMPUNG BARAT', 'TANGGAMUS', 'PESISIR BARAT', 'LAMPUNG UTARA', 'WAY KANAN'];
+      const N = x => String(x || '').toUpperCase().replace(/\s+/g, '');
+      const baru = new Set(h.out.filter(o => AKTIF.includes(o.kab.toUpperCase())).map(o => N(o.odp)));
+      let lama = new Set();
+      try { const od = await getOdpJson(); lama = new Set((od.data || od).map(o => N(o.odp))); } catch (e) {}
+      const tambah = [...baru].filter(x => !lama.has(x)).length, hilang = [...lama].filter(x => !baru.has(x)).length;
+      if (!confirm(`Pasang data ODP baru ke dashboard?\n\nCluster aktif (Lampung Barat + Way Kanan):\n• Sekarang: ${lama.size.toLocaleString('id')} ODP\n• Sesudah: ${baru.size.toLocaleString('id')} ODP\n• Bertambah: ${tambah.toLocaleString('id')} ODP, hilang: ${hilang.toLocaleString('id')} ODP\n\nMaster se-Lampung: ${h.out.length.toLocaleString('id')} ODP.\nData akan aktif sekitar 1 menit setelah ini.`)) return;
+      this.pasang = '⏳ Mengirim data…';
+      try {
+        const gz = await new Response(new Blob([JSON.stringify({ data: h.out })]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+        const r = await fetch('/api/odp-publish', { method: 'POST',
+          headers: { Authorization: 'Bearer ' + (localStorage.getItem('wok_token') || ''), 'Content-Type': 'application/octet-stream' }, body: gz });
+        const j = await r.json().catch(() => ({ ok: false, error: 'HTTP ' + r.status }));
+        this.pasang = j.ok ? `✅ Terpasang (commit ${j.commit}): ${j.aktif.toLocaleString('id')} ODP cluster aktif, ${j.total.toLocaleString('id')} se-Lampung. Dashboard memakai data baru sekitar 1 menit lagi — setelah itu refresh halaman.`
+                           : '❌ ' + j.error;
+      } catch (e) { this.pasang = '❌ ' + e.message; }
+    },
     unduhCek() {
       const h = _kodpHasil; if (!h || !window.XLSX) return;
       const wb = XLSX.utils.book_new();
