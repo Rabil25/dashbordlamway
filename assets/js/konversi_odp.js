@@ -79,7 +79,7 @@ function kodpConvert(rows, idx) {
   const H = r => { const m = {}; Object.keys(r).forEach(k => { m[k.trim().toUpperCase()] = r[k]; }); return m; };
   const num = v => { if (v == null || v === '') return NaN; return typeof v === 'number' ? v : parseFloat(String(v).trim().replace(',', '.')); };
   const int = v => { const n = num(v); return isNaN(n) ? 0 : Math.round(n); };
-  const out = [], cek = [], perKab = {}, nama = {};
+  const out = [], cek = [], perKab = {}, nama = {}, kml = [];
   rows.forEach(raw => { const r = H(raw); const o = String(r['ODP NAME'] || '').trim(); if (o) nama[o] = (nama[o] || 0) + 1; });
   rows.forEach((raw, i) => {
     const r = H(raw), odp = String(r['ODP NAME'] || '').trim();
@@ -98,15 +98,50 @@ function kodpConvert(rows, idx) {
         cluster: String(r['TELKOMSEL CLUSTER'] || '').trim(), kab: w.kab, kec: w.kec, desa: w.desa,
         tahun_odp: int(r['TAHUN ODP']), bulan_odp: int(r['BULAN ODP']) });
       perKab[w.kab] = (perKab[w.kab] || 0) + 1;
+      kml.push({ odp, lat, lng, occ: String(r['OCC 2'] || '').trim().toUpperCase(), avai: int(r['AVAI']), used: int(r['USED']),
+        rsv: int(r['RSV']), rsk: int(r['RSK']), is: int(r['IS TOTAL']), bln: int(r['BULAN ODP']), thn: int(r['TAHUN ODP']),
+        ket: String(r['ODP INFO'] || '').trim(), kab: w.kab, kec: w.kec, desa: w.desa });
     }
     if (catatan.length) cek.push({ 'Baris Excel': i + 2, 'ODP': odp, 'Latitude': isNaN(lat) ? '' : lat, 'Longitude': isNaN(lng) ? '' : lng,
       'Kabupaten (hasil koordinat)': w ? w.kab : '', 'Kecamatan (hasil koordinat)': w ? w.kec : '', 'Desa (hasil koordinat)': w ? w.desa : '',
       'Masuk odp.json': w ? 'Ya' : 'Tidak', 'Catatan': catatan.join('; ') });
   });
-  return { out, cek, perKab };
+  return { out, cek, perKab, kml };
 }
 
-if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate, kodpConvert };
+// ── KML: folder per cluster, titik berwarna sesuai okupansi (OCC 2). ANOMALY diabaikan. ──
+const KODP_WARNA = { BLACK: 'ff000000', GREEN: 'ff00ff00', YELLOW: 'ff00ffff', RED: 'ff0000ff' };
+const KODP_CLUSTER = {
+  'WAY KANAN': ['WAY KANAN', 'LAMPUNG UTARA'],
+  'LAMPUNG BARAT': ['LAMPUNG BARAT', 'PESISIR BARAT', 'TANGGAMUS'],
+  'BANDAR LAMPUNG': ['KOTA BANDAR LAMPUNG', 'LAMPUNG SELATAN'],
+  'METRO': ['KOTA METRO', 'LAMPUNG TENGAH'],
+  'PRINGSEWU': ['LAMPUNG TIMUR', 'PRINGSEWU', 'PESAWARAN'],
+  'TULANG BAWANG': ['TULANG BAWANG', 'TULANG BAWANG BARAT'],
+};
+function kodpKml(list) {
+  const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const cl = kab => Object.keys(KODP_CLUSTER).find(c => KODP_CLUSTER[c].includes(String(kab).toUpperCase())) || 'DI LUAR CLUSTER';
+  const style = (id, c) => `<Style id="${id}"><IconStyle><color>${c}</color><scale>1.3</scale><Icon><href>http://maps.google.com/mapfiles/kml/shapes/placemark_circle.png</href></Icon></IconStyle></Style>`;
+  const grup = {};
+  list.forEach(o => { if (!KODP_WARNA[o.occ]) return; (grup[cl(o.kab)] = grup[cl(o.kab)] || []).push(o); });
+  const urut = [...Object.keys(KODP_CLUSTER), 'DI LUAR CLUSTER'].filter(c => grup[c]);
+  const pm = (o, c) => {
+    const f = [['ODP', o.odp], ['Cluster', c], ['Kabupaten', o.kab], ['Kecamatan', o.kec], ['Desa', o.desa], ['Okupansi', o.occ],
+      ['Available', o.avai], ['Used', o.used], ['Reserve', o.rsv], ['Rusak', o.rsk], ['Total IS', o.is],
+      ['Bulan/Tahun Go Live', o.bln && o.thn ? o.bln + '/' + o.thn : ''], ['Keterangan', o.ket]];
+    return `<Placemark><name></name><description><![CDATA[${f.map(([k, v]) => `<b>${k}:</b> ${esc(v)}`).join('<br>')}]]></description>` +
+      `<ExtendedData><Data name="descText"><value>${esc(f.map(([k, v]) => k + ': ' + v).join('\n'))}</value></Data></ExtendedData>` +
+      `<styleUrl>#${o.occ}</styleUrl><Point><coordinates>${o.lng},${o.lat},0</coordinates></Point></Placemark>`;
+  };
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document>' +
+    Object.entries(KODP_WARNA).map(([k, c]) => style(k, c)).join('') +
+    '<Folder><name>Legend (Okupansi Warna)</name>' + Object.keys(KODP_WARNA).map(k => `<Placemark><name>${k}</name><styleUrl>#${k}</styleUrl><Point><coordinates>0,0,0</coordinates></Point></Placemark>`).join('') + '</Folder>' +
+    urut.map(c => `<Folder><name>${c}</name>` + grup[c].map(o => pm(o, c)).join('\n') + '</Folder>').join('\n') +
+    '</Document></kml>';
+}
+
+if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate, kodpConvert, kodpKml };
 
 // ── Halaman ──
 // Data besar disimpan DI LUAR Alpine (supaya tidak diawasi Alpine → jauh lebih cepat)
@@ -158,6 +193,14 @@ function konversiOdpData() {
       const h = _kodpHasil; if (!h) return;
       const blob = new Blob([JSON.stringify({ updated: new Date().toISOString(), total: h.out.length, data: h.out })], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'odp.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    },
+    async unduhKmz() {
+      const h = _kodpHasil; if (!h) return;
+      const JSZip = await this._lib('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip');
+      const zip = new JSZip(); zip.file('doc.kml', kodpKml(h.kml));
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+      const t = new Date(), tgl = String(t.getDate()).padStart(2, '0') + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + t.getFullYear();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `ODP_Lampung_${tgl}.kmz`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
     unduhCek() {
       const h = _kodpHasil; if (!h || !window.XLSX) return;
