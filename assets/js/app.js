@@ -348,7 +348,7 @@ function app() {
         dashboard:'Sales Dashboard', d2d:'D2D Sales', deepdive:'Deepdive Sales',
         outlook:'Outlook Sales', sfperf:'SF Performance',
         sf:'Performa SF', order:'Detail Order', kendala:'Kendala', peta:'Peta', prioritas:'Prioritas Kunjungan',
-        djp_plan:'Plan DJP', timeline:'Timeline Desa', djp_real:'Realisasi DJP', djp_daily:'DJP Daily', djp_odp_list:'List ODP',
+        djp_plan:'Plan DJP', timeline:'Timeline Desa', djp_real:'Realisasi DJP', djp_daily:'DJP Daily', djp_odp_list:'List ODP', konversi_odp:'Konversi ODP',
       };
       return map[this.page] || '';
     },

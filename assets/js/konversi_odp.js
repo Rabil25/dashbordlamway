@@ -1,0 +1,165 @@
+// ══════════════════════════════════════════════════════════════
+//  Konversi ODP — file Excel ODP (se-Lampung) → odp.json
+//  Kabupaten, kecamatan, desa ditentukan dari KOORDINAT ODP
+//  dicocokkan ke batas desa (assets/geo/desa_lampung.topo.json),
+//  bukan dari label di file Excel.
+// ══════════════════════════════════════════════════════════════
+
+const KODP_GEO = 'assets/geo/desa_lampung.topo.json';
+const KODP_CELL = 0.02;     // ukuran kotak indeks (derajat, ± 2 km)
+const KODP_NEAR = 0.003;    // titik di luar poligon: ambil desa terdekat bila ≤ ± 300 m
+
+// ── Indeks batas desa ──
+function kodpBuildIndex(topo, featureFn) {
+  const fc = featureFn(topo, topo.objects[Object.keys(topo.objects)[0]]);
+  const polys = [], grid = new Map();
+  fc.features.forEach(f => {
+    const g = f.geometry; if (!g) return;
+    const parts = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    parts.forEach(p => p[0].forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }));
+    const id = polys.length;
+    polys.push({ p: f.properties, parts, bb: [x0, y0, x1, y1] });
+    for (let i = Math.floor(x0 / KODP_CELL); i <= Math.floor(x1 / KODP_CELL); i++)
+      for (let j = Math.floor(y0 / KODP_CELL); j <= Math.floor(y1 / KODP_CELL); j++) {
+        const k = i + ':' + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id);
+      }
+  });
+  return { polys, grid };
+}
+
+function kodpInRing(x, y, r) {
+  let ins = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
+  }
+  return ins;
+}
+function kodpInPoly(x, y, parts) {
+  return parts.some(p => kodpInRing(x, y, p[0]) && !p.slice(1).some(h => kodpInRing(x, y, h)));
+}
+function kodpDist(x, y, parts) {
+  let best = Infinity;
+  parts.forEach(p => p.forEach(r => {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [ax, ay] = r[j], [bx, by] = r[i], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+      let t = L ? ((x - ax) * dx + (y - ay) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
+      const ex = ax + t * dx - x, ey = ay + t * dy - y, d = ex * ex + ey * ey;
+      if (d < best) best = d;
+    }
+  }));
+  return Math.sqrt(best);
+}
+
+// Hasil: { kab, kec, desa, jarak } (jarak meter bila diambil desa terdekat) atau null
+function kodpLocate(idx, lng, lat) {
+  const ci = Math.floor(lng / KODP_CELL), cj = Math.floor(lat / KODP_CELL);
+  for (const id of (idx.grid.get(ci + ':' + cj) || [])) {
+    const P = idx.polys[id], b = P.bb;
+    if (lng < b[0] || lng > b[2] || lat < b[1] || lat > b[3]) continue;
+    if (kodpInPoly(lng, lat, P.parts)) return { ...P.p, jarak: 0 };
+  }
+  let best = null, bd = KODP_NEAR;
+  const seen = new Set();
+  for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++)
+    for (const id of (idx.grid.get((ci + di) + ':' + (cj + dj)) || [])) {
+      if (seen.has(id)) continue; seen.add(id);
+      const P = idx.polys[id], b = P.bb;
+      if (lng < b[0] - bd || lng > b[2] + bd || lat < b[1] - bd || lat > b[3] + bd) continue;
+      const d = kodpDist(lng, lat, P.parts); if (d < bd) { bd = d; best = P; }
+    }
+  return best ? { ...best.p, jarak: Math.round(bd * 111000) } : null;
+}
+
+// ── Baca baris Excel → baris odp.json + daftar yang perlu dicek ──
+function kodpConvert(rows, idx) {
+  const H = r => { const m = {}; Object.keys(r).forEach(k => { m[k.trim().toUpperCase()] = r[k]; }); return m; };
+  const num = v => { if (v == null || v === '') return NaN; return typeof v === 'number' ? v : parseFloat(String(v).trim().replace(',', '.')); };
+  const int = v => { const n = num(v); return isNaN(n) ? 0 : Math.round(n); };
+  const out = [], cek = [], perKab = {}, nama = {};
+  rows.forEach(raw => { const r = H(raw); const o = String(r['ODP NAME'] || '').trim(); if (o) nama[o] = (nama[o] || 0) + 1; });
+  rows.forEach((raw, i) => {
+    const r = H(raw), odp = String(r['ODP NAME'] || '').trim();
+    if (!odp) return;
+    const lat = num(r['LATITUDE']), lng = num(r['LONGITUDE']);
+    const catatan = [];
+    let w = null;
+    if (isNaN(lat) || isNaN(lng) || !(lat > -7 && lat < -3 && lng > 103 && lng < 107)) catatan.push('Koordinat kosong atau di luar Lampung');
+    else { w = kodpLocate(idx, lng, lat); if (!w) catatan.push('Koordinat di luar batas desa Lampung'); else if (w.jarak) catatan.push(`Titik di luar batas desa, diambil desa terdekat (${w.jarak} meter)`); }
+    const label = String(r['KABUPATEN KOTA'] || '').trim();
+    if (w && label && label.toUpperCase().replace(/^KAB(UPATEN)?\.?\s*/, '') !== w.kab.toUpperCase())
+      catatan.push(`Label kabupaten di file "${label}", lokasi koordinat di ${w.kab}`);
+    if (nama[odp] > 1) catatan.push(`Kode ODP muncul ${nama[odp]} kali`);
+    if (w) {
+      out.push({ odp, lat, lng, avai: int(r['AVAI']), used: int(r['USED']), occ: String(r['OCC 2'] || '').trim().toUpperCase(),
+        cluster: String(r['TELKOMSEL CLUSTER'] || '').trim(), kab: w.kab, kec: w.kec, desa: w.desa,
+        tahun_odp: int(r['TAHUN ODP']), bulan_odp: int(r['BULAN ODP']) });
+      perKab[w.kab] = (perKab[w.kab] || 0) + 1;
+    }
+    if (catatan.length) cek.push({ 'Baris Excel': i + 2, 'ODP': odp, 'Latitude': isNaN(lat) ? '' : lat, 'Longitude': isNaN(lng) ? '' : lng,
+      'Kabupaten (hasil koordinat)': w ? w.kab : '', 'Kecamatan (hasil koordinat)': w ? w.kec : '', 'Desa (hasil koordinat)': w ? w.desa : '',
+      'Masuk odp.json': w ? 'Ya' : 'Tidak', 'Catatan': catatan.join('; ') });
+  });
+  return { out, cek, perKab };
+}
+
+if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate, kodpConvert };
+
+// ── Halaman ──
+function konversiOdpData() {
+  return {
+    file: null, status: '', busy: false, hasil: null, _idx: null,
+
+    async _lib(url, name) {
+      if (window[name]) return window[name];
+      await new Promise((ok, no) => { const s = document.createElement('script'); s.src = url; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat ' + url)); document.head.appendChild(s); });
+      return window[name];
+    },
+    async _index() {
+      if (this._idx) return this._idx;
+      const tj = await this._lib('https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js', 'topojson');
+      this.status = 'Memuat batas desa se-Lampung (sekali saja, ± 3 MB)…';
+      const topo = await fetch(KODP_GEO).then(r => { if (!r.ok) throw new Error('Batas desa tidak ditemukan'); return r.json(); });
+      this._idx = kodpBuildIndex(topo, tj.feature);
+      return this._idx;
+    },
+    pilih(e) { this.file = e.target.files[0] || null; this.hasil = null; this.status = ''; },
+    async proses() {
+      if (!this.file) return;
+      this.busy = true; this.hasil = null;
+      try {
+        const XLSX = await this._lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
+        const idx = await this._index();
+        this.status = 'Membaca file Excel…';
+        await new Promise(r => setTimeout(r, 30));
+        const wb = XLSX.read(await this.file.arrayBuffer(), { type: 'array' });
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        if (!rows.length || !('ODP NAME' in Object.fromEntries(Object.keys(rows[0]).map(k => [k.trim().toUpperCase(), 1]))))
+          throw new Error('Kolom "ODP NAME" tidak ditemukan di sheet pertama');
+        this.status = `Mencocokkan ${rows.length.toLocaleString('id')} ODP ke batas desa…`;
+        await new Promise(r => setTimeout(r, 30));
+        const t0 = performance.now();
+        const h = kodpConvert(rows, idx);
+        h.detik = ((performance.now() - t0) / 1000).toFixed(1);
+        h.total = rows.length;
+        h.kabList = Object.entries(h.perKab).sort((a, b) => b[1] - a[1]);
+        this.hasil = h;
+        this.status = '';
+      } catch (e) { this.status = '❌ ' + e.message; }
+      this.busy = false;
+    },
+    unduhJson() {
+      const h = this.hasil; if (!h) return;
+      const blob = new Blob([JSON.stringify({ updated: new Date().toISOString(), total: h.out.length, data: h.out })], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'odp.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    },
+    unduhCek() {
+      const h = this.hasil; if (!h || !window.XLSX) return;
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.cek.length ? h.cek : [{ Catatan: 'Tidak ada ODP yang perlu dicek' }]), 'Perlu dicek');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.kabList.map(([k, n]) => ({ Kabupaten: k, 'Jumlah ODP': n }))), 'Jumlah per kabupaten');
+      XLSX.writeFile(wb, 'ODP_perlu_dicek.xlsx');
+    },
+  };
+}
