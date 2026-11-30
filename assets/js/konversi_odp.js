@@ -107,9 +107,12 @@ function kodpConvert(rows, idx) {
 if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate, kodpConvert };
 
 // ── Halaman ──
+// Data besar disimpan DI LUAR Alpine (supaya tidak diawasi Alpine → jauh lebih cepat)
+let _kodpIdx = null, _kodpHasil = null, _kodpFile = null;
+
 function konversiOdpData() {
   return {
-    file: null, status: '', busy: false, hasil: null, _idx: null,
+    adaFile: false, status: '', busy: false, hasil: null,
 
     async _lib(url, name) {
       if (window[name]) return window[name];
@@ -117,23 +120,23 @@ function konversiOdpData() {
       return window[name];
     },
     async _index() {
-      if (this._idx) return this._idx;
+      if (_kodpIdx) return _kodpIdx;
       const tj = await this._lib('https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js', 'topojson');
       this.status = 'Memuat batas desa se-Lampung (sekali saja, ± 3 MB)…';
       const topo = await fetch(KODP_GEO).then(r => { if (!r.ok) throw new Error('Batas desa tidak ditemukan'); return r.json(); });
-      this._idx = kodpBuildIndex(topo, tj.feature);
-      return this._idx;
+      _kodpIdx = kodpBuildIndex(topo, tj.feature);
+      return _kodpIdx;
     },
-    pilih(e) { this.file = e.target.files[0] || null; this.hasil = null; this.status = ''; },
+    pilih(e) { _kodpFile = e.target.files[0] || null; this.adaFile = !!_kodpFile; this.hasil = null; _kodpHasil = null; this.status = ''; },
     async proses() {
-      if (!this.file) return;
+      if (!_kodpFile) return;
       this.busy = true; this.hasil = null;
       try {
         const XLSX = await this._lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
         const idx = await this._index();
         this.status = 'Membaca file Excel…';
         await new Promise(r => setTimeout(r, 30));
-        const wb = XLSX.read(await this.file.arrayBuffer(), { type: 'array' });
+        const wb = XLSX.read(await _kodpFile.arrayBuffer(), { type: 'array' });
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
         if (!rows.length || !('ODP NAME' in Object.fromEntries(Object.keys(rows[0]).map(k => [k.trim().toUpperCase(), 1]))))
           throw new Error('Kolom "ODP NAME" tidak ditemukan di sheet pertama');
@@ -141,21 +144,21 @@ function konversiOdpData() {
         await new Promise(r => setTimeout(r, 30));
         const t0 = performance.now();
         const h = kodpConvert(rows, idx);
-        h.detik = ((performance.now() - t0) / 1000).toFixed(1);
-        h.total = rows.length;
+        _kodpHasil = h;
         h.kabList = Object.entries(h.perKab).sort((a, b) => b[1] - a[1]);
-        this.hasil = h;
+        this.hasil = { detik: ((performance.now() - t0) / 1000).toFixed(1), total: rows.length,
+          masuk: h.out.length, cek: h.cek.length, kabList: h.kabList };
         this.status = '';
       } catch (e) { this.status = '❌ ' + e.message; }
       this.busy = false;
     },
     unduhJson() {
-      const h = this.hasil; if (!h) return;
+      const h = _kodpHasil; if (!h) return;
       const blob = new Blob([JSON.stringify({ updated: new Date().toISOString(), total: h.out.length, data: h.out })], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'odp.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
     unduhCek() {
-      const h = this.hasil; if (!h || !window.XLSX) return;
+      const h = _kodpHasil; if (!h || !window.XLSX) return;
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.cek.length ? h.cek : [{ Catatan: 'Tidak ada ODP yang perlu dicek' }]), 'Perlu dicek');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(h.kabList.map(([k, n]) => ({ Kabupaten: k, 'Jumlah ODP': n }))), 'Jumlah per kabupaten');

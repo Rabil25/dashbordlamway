@@ -3039,7 +3039,7 @@
         <div class="card" style="padding:16px;margin-bottom:14px">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
             <input type="file" accept=".xlsx,.xls,.csv" @change="pilih($event)" style="font-size:12px">
-            <button type="button" class="btn" @click="proses()" :disabled="!file || busy">
+            <button type="button" class="btn" @click="proses()" :disabled="!adaFile || busy">
               <span x-show="!busy">🔍 Validasi wilayah</span><span x-show="busy">Memproses…</span>
             </button>
           </div>
@@ -3051,8 +3051,8 @@
             <div class="card" style="padding:16px;margin-bottom:14px">
               <div style="font-size:13px;line-height:1.7">
                 <div><b x-text="hasil.total.toLocaleString('id')"></b> baris dibaca dalam <span x-text="hasil.detik"></span> detik.</div>
-                <div>✅ <b x-text="hasil.out.length.toLocaleString('id')"></b> ODP berhasil ditentukan kabupaten, kecamatan, dan desanya, lalu masuk ke odp.json.</div>
-                <div>⚠️ <b x-text="hasil.cek.length.toLocaleString('id')"></b> ODP perlu dicek (koordinat kosong atau di luar Lampung, kode dobel, atau label kabupaten berbeda dengan lokasi).</div>
+                <div>✅ <b x-text="hasil.masuk.toLocaleString('id')"></b> ODP berhasil ditentukan kabupaten, kecamatan, dan desanya, lalu masuk ke odp.json.</div>
+                <div>⚠️ <b x-text="hasil.cek.toLocaleString('id')"></b> ODP perlu dicek (koordinat kosong atau di luar Lampung, kode dobel, atau label kabupaten berbeda dengan lokasi).</div>
               </div>
               <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
                 <button type="button" class="btn" @click="unduhJson()">⬇ Unduh odp.json</button>
