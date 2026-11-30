@@ -19,7 +19,9 @@ function kodpBuildIndex(topo, featureFn) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     parts.forEach(p => p[0].forEach(([x, y]) => { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }));
     const id = polys.length;
-    polys.push({ p: f.properties, parts, bb: [x0, y0, x1, y1] });
+    // ring disimpan sebagai Float64Array [x0,y0,x1,y1,…] → pengecekan jauh lebih cepat
+    const flat = parts.map(p => p.map(r => { const a = new Float64Array(r.length * 2); r.forEach(([x, y], i) => { a[2 * i] = x; a[2 * i + 1] = y; }); return a; }));
+    polys.push({ p: f.properties, parts: flat, bb: [x0, y0, x1, y1] });
     for (let i = Math.floor(x0 / KODP_CELL); i <= Math.floor(x1 / KODP_CELL); i++)
       for (let j = Math.floor(y0 / KODP_CELL); j <= Math.floor(y1 / KODP_CELL); j++) {
         const k = i + ':' + j; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(id);
@@ -29,9 +31,9 @@ function kodpBuildIndex(topo, featureFn) {
 }
 
 function kodpInRing(x, y, r) {
-  let ins = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const [xi, yi] = r[i], [xj, yj] = r[j];
+  let ins = false; const n = r.length;
+  for (let i = 0, j = n - 2; i < n; j = i, i += 2) {
+    const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1];
     if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins;
   }
   return ins;
@@ -42,8 +44,8 @@ function kodpInPoly(x, y, parts) {
 function kodpDist(x, y, parts) {
   let best = Infinity;
   parts.forEach(p => p.forEach(r => {
-    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-      const [ax, ay] = r[j], [bx, by] = r[i], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) {
+      const ax = r[j], ay = r[j + 1], bx = r[i], by = r[i + 1], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
       let t = L ? ((x - ax) * dx + (y - ay) * dy) / L : 0; t = Math.max(0, Math.min(1, t));
       const ex = ax + t * dx - x, ey = ay + t * dy - y, d = ex * ex + ey * ey;
       if (d < best) best = d;
