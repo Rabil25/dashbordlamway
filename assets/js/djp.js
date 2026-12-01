@@ -1096,10 +1096,17 @@ function djpRealData() {
           const hpRows = this._hpReal || [];
           if (hpRows.length) {
             try {
-              for (let i = 0; i < hpRows.length; i += 8000) {
-                this.msg = `⏳ Menyimpan catatan rumah yang dikunjungi… (${Math.min(i + 8000, hpRows.length)}/${hpRows.length})`;
-                const r2 = await fetch(gasUrl, { method:'POST', body: JSON.stringify({ type:'djp_hp_real_save', session_token:st, rows: hpRows.slice(i, i + 8000) }) });
+              // satu tanggal tidak boleh terpecah ke dua kiriman (server mengganti catatan per tanggal)
+              const byT = {}; hpRows.forEach(r => (byT[r.tgl] = byT[r.tgl] || []).push(r));
+              const batches = []; let buf = [];
+              Object.keys(byT).sort().forEach(t => { if (buf.length && buf.length + byT[t].length > 5000) { batches.push(buf); buf = []; } buf = buf.concat(byT[t]); });
+              if (buf.length) batches.push(buf);
+              let sent = 0;
+              for (const b of batches) {
+                this.msg = `⏳ Menyimpan catatan rumah yang dikunjungi… (${sent + b.length}/${hpRows.length})`;
+                const r2 = await fetch(gasUrl, { method:'POST', body: JSON.stringify({ type:'djp_hp_real_save', session_token:st, rows: b }) });
                 const d2 = await r2.json(); if (!d2.ok) throw new Error(d2.error || 'gagal');
+                sent += b.length;
               }
               hpInfo = ` · ${hpRows.length} rumah dikunjungi tercatat`;
             } catch (e) { hpInfo = ' · ⚠ catatan per rumah gagal disimpan (' + e.message + '); pastikan Apps Script versi terbaru sudah di-deploy'; }
