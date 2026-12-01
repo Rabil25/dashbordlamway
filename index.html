@@ -2565,6 +2565,9 @@
             <div class="section-title">Plan DJP — Rencana Kunjungan SF</div>
             <div class="section-sub">Susun agenda kunjungan ODP untuk Sales Force secara terstruktur</div>
           </div>
+          <button type="button" class="btn btn-ghost btn-sm" @click="muatUlangSF()" :disabled="sfReloading"
+                  title="Ambil ulang daftar SF dari sheet Update SF (tanpa menunggu 30 menit)"
+                  x-text="sfReloading ? 'Memuat SF…' : '↻ Muat ulang daftar SF'"></button>
         </div>
 
         <!-- ══ Target IO minggu ini per SF (siklus mingguan) ══ -->

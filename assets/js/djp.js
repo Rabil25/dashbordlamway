@@ -103,6 +103,19 @@ function djpPlanData() {
       } catch(e) {}
     },
 
+    // Muat ulang daftar SF dari sheet Update SF (hapus simpanan 30 menit di browser)
+    sfReloading: false,
+    async muatUlangSF() {
+      if (this.sfReloading) return;
+      this.sfReloading = true;
+      try {
+        Object.keys(localStorage).filter(k => k.startsWith('djp_sf_')).forEach(k => localStorage.removeItem(k));
+        this._initCluster(); await this._loadSF();
+        this._toast(`✅ Daftar SF dimuat ulang: ${this.sfList.length} SF`, 'success');
+      } catch (e) { this._toast('❌ Gagal memuat daftar SF', 'error'); }
+      this.sfReloading = false;
+    },
+
     _initCluster() {
       try {
         const rootEl = document.querySelector('[x-data="app()"]');
