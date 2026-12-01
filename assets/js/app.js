@@ -906,6 +906,36 @@ function app() {
       return { map, kabs, daysInMonth, maxVal };
     },
 
+    // IO per rentang jam (format tab "Input Order (IO) Tracking") pada tanggal IO terakhir, per kabupaten
+    get d2dIoJam() {
+      const RANGES = ['R : 00:00-07:59','R : 08:00-09:59','R : 10:00-11:59','R : 12:00-13:59','R : 14:00-15:59','R : 16:00-17:59','R : 18:00-23:59'];
+      const kabs = CLUSTER[this.cluster]?.kab || [];
+      const TL = { 'Lampung Barat': 'Andres Welsen', 'Way Kanan': 'Agus Setiawan' }[this.cluster] || '';
+      const io = this.filteredRows.filter(r => (r[C.VAL_IO]||'').toString().trim() && String(r[C.DATE_IO]||'').length === 8);
+      const last = io.reduce((m, r) => String(r[C.DATE_IO]) > m ? String(r[C.DATE_IO]) : m, '');
+      if (!last) return { tgl: '', ranges: RANGES, tabel: [] };
+      const d = new Date(+last.slice(0,4), +last.slice(4,6) - 1, +last.slice(6,8)); d.setDate(d.getDate() - 1);
+      const prev = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+      const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+      const fmt = t => (+t.slice(6,8)) + ' ' + BLN[+t.slice(4,6)-1] + ' ' + t.slice(0,4);
+      const build = agencyOnly => {
+        const rows = kabs.map(k => ({ kab: k, tl: TL, jam: RANGES.map(() => 0), total: 0, kemarin: 0 }));
+        const by = Object.fromEntries(rows.map(x => [x.kab, x]));
+        io.forEach(r => {
+          if (agencyOnly && (r[C.CHANNEL2]||'') !== 'Agency') return;
+          const x = by[(r[C.VAL_KAB]||'').toString().trim().toUpperCase()]; if (!x) return;
+          const t = String(r[C.DATE_IO]);
+          if (t === last) { const i = RANGES.indexOf((r[C.TIME_RANGE]||'').toString().trim()); if (i >= 0) x.jam[i]++; x.total++; }
+          else if (t === prev) x.kemarin++;
+        });
+        const tot = { kab: 'TOTAL ' + this.cluster.toUpperCase(), tl: '', jam: RANGES.map((_, i) => rows.reduce((s, x) => s + x.jam[i], 0)),
+          total: rows.reduce((s, x) => s + x.total, 0), kemarin: rows.reduce((s, x) => s + x.kemarin, 0), isTotal: true };
+        return [...rows, tot].map(x => ({ ...x, dod: x.kemarin ? Math.round((x.total - x.kemarin) / x.kemarin * 100) : null }));
+      };
+      return { tgl: fmt(last), tglKemarin: fmt(prev), ranges: RANGES, tabel: [
+        { judul: 'Semua channel', rows: build(false) }, { judul: 'Agency (SF)', rows: build(true) } ] };
+    },
+
     hmClass(val, max) {
       if (!val || val === 0) return 'hm-0';
       const pct = max > 0 ? val / max : 0;
