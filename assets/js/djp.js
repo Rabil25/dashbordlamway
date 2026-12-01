@@ -338,7 +338,7 @@ function djpPlanData() {
       try { const c = JSON.parse(localStorage.getItem('djp_plandata_' + tgl) || 'null');
         if (c && Array.isArray(c.data) && Date.now() - c.ts < 5 * 60 * 1000) { this.usedPlanRows = { ...this.usedPlanRows, [tgl]: c.data }; return; } } catch (e) {}
       try { const st = localStorage.getItem('wok_token') || '';
-        const r = await fetch(`${this._gasUrl()}?type=djp_plan_get&session_token=${encodeURIComponent(st)}&tgl=${tgl}&tahun=${tgl.slice(0, 4)}`);
+        const r = await fetch(`/api/data?type=djp_plan_tgl&tgl=${tgl}`, { headers: { Authorization: 'Bearer ' + st } });
         const d = await r.json(); if (d.ok) this.usedPlanRows = { ...this.usedPlanRows, [tgl]: d.data || [] }; } catch (e) {}
     },
     get usedPlan() {
@@ -903,7 +903,7 @@ function djpPlanData() {
         this.planLoading = this.planData.length === 0; // spinner hanya kalau belum ada data
         const gasUrl = this._gasUrl();
         const st = localStorage.getItem('wok_token')||'';
-        const r = await fetch(`${gasUrl}?type=djp_plan_get&session_token=${encodeURIComponent(st)}&tgl=${this.viewTgl}&tahun=${this.viewTahun}`);
+        const r = await fetch(`/api/data?type=djp_plan_tgl&tgl=${this.viewTgl}${forceRefresh ? '&segar=1' : ''}`, { headers: { Authorization: 'Bearer ' + st } });
         const d = await r.json();
         if (!d.ok) throw new Error(d.error||'Gagal load plan');
         this.planData = d.data||[];
