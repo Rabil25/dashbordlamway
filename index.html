@@ -1485,14 +1485,14 @@
               <div class="heatmap-wrap">
                 <table class="heatmap-tbl">
                   <thead><tr>
-                    <th style="text-align:left">Kabupaten</th><th style="text-align:left">Team Leader</th>
+                    <th style="text-align:left">Kabupaten</th>
                     <template x-for="r in d2dIoJam.ranges" :key="r"><th x-text="r.replace('R : ','')"></th></template>
                     <th>Total</th><th>Hari sebelumnya</th><th>Naik / turun</th>
                   </tr></thead>
                   <tbody>
                     <template x-for="x in tb.rows" :key="x.kab">
                       <tr :style="x.isTotal ? 'font-weight:700;border-top:2px solid var(--border)' : ''">
-                        <td style="text-align:left" x-text="x.kab"></td><td style="text-align:left" x-text="x.tl"></td>
+                        <td style="text-align:left" x-text="x.kab"></td>
                         <template x-for="(v,i) in x.jam" :key="i">
                           <td :class="x.isTotal ? '' : hmClass(v, Math.max(1, ...tb.rows.filter(y=>!y.isTotal).flatMap(y=>y.jam)))" x-text="v || '-'"></td>
                         </template>
