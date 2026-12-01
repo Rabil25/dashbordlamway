@@ -43,11 +43,14 @@ function djpNormTgl(val) {
 // Baris berurutan dihapus per blok (deleteRows) supaya cepat.
 // Hanya baris yang cocok yang disentuh; baris lain tidak diubah.
 function djpDeletePlanRows_(ws, keySet) {
-  const values = ws.getDataRange().getValues();
+  // cukup baca kolom TGL & USERNAME_SF (A:B), bukan seluruh kolom → jauh lebih cepat
+  const last = ws.getLastRow();
+  if (last < 2) return 0;
+  const values = ws.getRange(2, 1, last - 1, 2).getValues();
   const hit = [];
-  for (let i = 1; i < values.length; i++) {          // i=0 → header
+  for (let i = 0; i < values.length; i++) {
     const key = djpNormTgl(values[i][P.TGL]) + '|' + (values[i][P.USERNAME_SF] || '').toString().trim();
-    if (keySet[key]) hit.push(i + 1);                 // nomor baris sheet (1-based)
+    if (keySet[key]) hit.push(i + 2);                 // nomor baris sheet (1-based, data mulai baris 2)
   }
   // Dari bawah ke atas, gabungkan baris berurutan jadi satu deleteRows
   let end = hit.length - 1;

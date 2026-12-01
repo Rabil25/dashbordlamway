@@ -513,11 +513,9 @@ function djpPlanData() {
     // ── Fetch history (last plan date per ODP) ──
     async _fetchHistory() {
       try {
-        const gasUrl = this._gasUrl();
+        // dibaca lewat server dashboard (Sheets API, ± 1–2 detik) — bukan Apps Script yang harus membuka spreadsheet besar
         const st = localStorage.getItem('wok_token')||'';
-        const desas = JSON.stringify([...new Set(this.desaSelected.map(d => this.dNama(d)))]);
-        const url = `${gasUrl}?type=djp_plan_history&session_token=${encodeURIComponent(st)}&kab=${encodeURIComponent(this.form.kab)}&desas=${encodeURIComponent(desas)}`;
-        const r = await fetch(url);
+        const r = await fetch(`/api/data?type=djp_plan_hist&kab=${encodeURIComponent(this.form.kab)}`, { headers: { Authorization: 'Bearer ' + st } });
         const d = await r.json();
         if (d.ok && d.history) return d.history;
         throw new Error(d.error || 'tidak ada data');
