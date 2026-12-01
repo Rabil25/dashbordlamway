@@ -2313,6 +2313,11 @@
             <div class="section-sub">Arah plan DJP per desa · <span x-text="periodLabel(tlPeriode)"></span> · <span x-text="cluster"></span></div>
           </div>
           <div class="tl-filters">
+            <div style="display:flex;align-items:center;gap:4px">
+              <button class="btn btn-ghost btn-sm" @click="tlGeser(-1)" :disabled="tlLoading" aria-label="Bulan sebelumnya">‹</button>
+              <span style="font-weight:700;min-width:96px;text-align:center" x-text="periodLabel(tlPeriode)"></span>
+              <button class="btn btn-ghost btn-sm" @click="tlGeser(1)" :disabled="tlLoading" aria-label="Bulan berikutnya">›</button>
+            </div>
             <select class="select" x-model="tlKab" aria-label="Filter kabupaten">
               <option value="">Semua Kabupaten</option>
               <template x-for="k in (CLUSTER[cluster]?.kab||[])" :key="k"><option :value="k" x-text="k"></option></template>

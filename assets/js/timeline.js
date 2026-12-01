@@ -74,6 +74,16 @@ function timelineData() {
       }
     },
 
+    // Pindah bulan (‹ / ›): muat ulang plan & realisasi bulan itu
+    tlGeser(n) {
+      if (this.tlLoading) return;
+      const y = periodYear(this.tlPeriode), m = periodMonth(this.tlPeriode) - 1 + n;
+      const d = new Date(y, m, 1);
+      this.tlPeriode = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      this.tlRows = []; this.tlReal = []; this.tlSel = ''; this.tlOpen = {}; this.tlLoaded = false;
+      this.tlLoad(true);
+    },
+
     // Tanggal awal: hari ini bila ada plan, jika tidak tanggal plan terakhir
     tlPickDefault() {
       const today = localYMD(new Date());
