@@ -762,7 +762,7 @@ function djpPlanData() {
         const milikLain = sf => { const s = new Set(); Object.entries(recTgl).forEach(([k, L]) => { if (k !== sf) L.forEach(x => s.add(x[1])); }); return s; };
         for (const [sf, list] of Object.entries(bySf)) {
           const rec = recTgl[sf] || [], recOdp = new Set(rec.map(x => djpN(x[0]))), planOdp = new Set(list.map(r => djpN(r.odp)));
-          const sama = rec.length && [...recOdp].every(o => planOdp.has(o)) && [...planOdp].every(o => recOdp.has(o) || !(master[o] || []).length);
+          const sama = rec.length && [...recOdp].every(o => planOdp.has(o));   // ODP plan berubah → ada ODP tercatat yang tidak lagi di plan → pilih ulang
           if (!ulang && sama) {                      // unduh ulang → file sama persis
             rec.forEach(x => { pakai.add(x[1]); out.push([sf, x[1], tglTxt]); });
             dipakaiUlang++; continue;
