@@ -870,16 +870,43 @@ function djpRealData() {
       }
       const text = await file.text(), lines = text.split(/\r?\n/).filter(l => l.trim());
       if (!lines.length) return [];
-      const sep = lines[0].includes('\t') ? '\t' : (lines[0].split(';').length > lines[0].split(',').length ? ';' : ',');
-      const head = lines[0].split(sep).map(h => h.trim().replace(/^"|"$/g, ''));
-      return lines.slice(1).map(l => { const c = l.split(sep).map(x => x.trim().replace(/^"|"$/g, '')); const o = {}; head.forEach((h, i) => o[h] = c[i] || ''); return o; })
-        .filter(r => Object.values(r).some(v => v !== ''));
+      const first = lines[0].replace(/^\uFEFF/, '');
+      const sep = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+      // Pemecah baris CSV yang paham tanda kutip: koma di dalam "…" (mis. angka "2,490,923" dari Excel) bukan pemisah kolom
+      const split = l => {
+        if (l.indexOf('"') < 0) return l.split(sep).map(x => x.trim());
+        const out = []; let cur = '', q = false;
+        for (let i = 0; i < l.length; i++) {
+          const ch = l[i];
+          if (q) { if (ch === '"') { if (l[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+          else if (ch === '"') q = true;
+          else if (ch === sep) { out.push(cur.trim()); cur = ''; }
+          else cur += ch;
+        }
+        out.push(cur.trim()); return out;
+      };
+      const head = split(first);
+      // File Detail DJP besar (bisa ratusan ribu baris se-Sumbagsel): buang baris yang ODP-nya bukan wilayah kita sejak awal
+      let keep = null; const iODP = head.indexOf('ODP');
+      if (iODP >= 0 && head.includes('SF_CODE') && head.includes('STATUS_DJP')) {
+        const od = await getOdpJson(), N = x => String(x || '').toUpperCase().replace(/\s+/g, '');
+        const set = new Set((Array.isArray(od) ? od : (od.data || [])).map(o => N(o.odp)));
+        keep = l => { const c = split(l); return set.has(N(c[iODP])) ? c : null; };
+        this._fileTotal = (this._fileTotal || 0) + lines.length - 1;
+      }
+      const res = [];
+      for (let k = 1; k < lines.length; k++) {
+        const c = keep ? keep(lines[k]) : split(lines[k]); if (!c) continue;
+        const o = {}; head.forEach((h, i) => o[h] = c[i] || '');
+        if (Object.values(o).some(v => v !== '')) res.push(o);
+      }
+      return res;
     },
     async readFiles(files) {
       if (!files.length) return;
       this.msg = '⏳ Membaca file…'; this.fileName = files.map(f => f.name).join(', ');
       try {
-        let all = [];
+        let all = []; this._fileTotal = 0;
         for (const f of files) all = all.concat(await this._readOne(f));
         const h = all.length ? Object.keys(all[0]) : [];
         this.mode = (h.includes('SF_CODE') && h.includes('STATUS_DJP') && h.includes('ODP')) ? 'detail'
@@ -888,7 +915,7 @@ function djpRealData() {
         if (this.mode === 'detail') {
           const agg = await this._detailAgg(all); this.detailRows = agg.rows;
           const tg = [...new Set(agg.rows.map(r => r.tgl))].sort();
-          this.msg = `📋 Detail DJP: ${agg.tugas} tugas wilayah kita (dari ${all.length} baris file) · ${agg.done} CHECKOUT · ${new Set(agg.rows.map(r => r.kode_sf)).size} SF · ${tg[0] || '?'} s.d. ${tg[tg.length - 1] || '?'} → ${agg.rows.length} baris SF×desa×hari` +
+          this.msg = `📋 Detail DJP: ${agg.tugas} tugas wilayah kita (dari ${(this._fileTotal || all.length).toLocaleString('id')} baris file) · ${agg.done} CHECKOUT · ${new Set(agg.rows.map(r => r.kode_sf)).size} SF · ${tg[0] || '?'} s.d. ${tg[tg.length - 1] || '?'} → ${agg.rows.length} baris SF×desa×hari` +
             (agg.unknown ? ` · ${agg.unknown} ODP di luar wilayah/tidak dikenal diabaikan` : '') +
             (Object.keys(agg.avail).length ? '\n⚠ Data belum final (masih ada tugas berstatus AVAILABLE, file diunduh sebelum cutoff): ' +
               Object.keys(agg.avail).sort().map(t => `${t} (${agg.avail[t]} tugas)`).join(', ') +
