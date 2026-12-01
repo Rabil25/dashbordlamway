@@ -1179,7 +1179,7 @@ function djpDailyData() {
       this.loadingDaily = true;
       this.dailyData = null;
       try {
-        const r = await fetch(`/api/data?type=djp_daily&tgl=${this.dailyTgl}&segar=1`, { headers: { Authorization: 'Bearer ' + st } });
+        const r = await fetch(`/api/data?type=djp_daily&tgl=${this.dailyTgl}`, { headers: { Authorization: 'Bearer ' + st } });
         const d = await r.json();
         if (!d.ok) throw new Error(d.error||'Gagal load');
         // GAS returns { ok, total_sf, total_plan, total_real, rows:[{nama_sf,username_sf,odp,checkin_jam,realisasi}], summary }
