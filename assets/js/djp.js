@@ -22,6 +22,9 @@ const DJP_KAT = {
 };
 
 // Warna penanda SF di peta Review (urut SF dalam draft)
+const DJP_ODP_PER_SF = 3;   // ODP per SF per hari
+const DJP_HP_PER_ODP = 5;   // homepass per ODP → 15 homepass per SF per hari (file upload SELA)
+const djpN = s => String(s || '').toUpperCase().replace(/\s+/g, '');
 const DJP_SF_COLORS = ['#c93c20', '#2563eb', '#16a34a', '#9333ea', '#d97706', '#0891b2', '#db2777', '#4d7c0f', '#7c3aed', '#0f766e'];
 
 function djpPlanData() {
@@ -40,6 +43,9 @@ function djpPlanData() {
   return {
     // ── Setup state ──
     _odpAll: [],
+    _sela: null,        // ODP yang ada homepass di SELA: { KODE: {hp, p, v} } (data/sela_odp.json)
+    selaInfo: '',
+    hpExporting: false,
     _clusterKabs: [],
     sfList: [],
     form: { tgl: _besok, kab: '', kantor: '' },
@@ -84,7 +90,7 @@ function djpPlanData() {
       // Kategori desa (rumus menu Prioritas) dimuat di latar belakang — daftar desa tidak menunggu
       try { if (!this.prioritasOdpRaw.length && !this.prioritasLoading) this.loadPrioritas(); } catch(e) {}
       try {
-        await Promise.all([this._loadODP(), this._loadSF()]);
+        await Promise.all([this._loadODP(), this._loadSF(), this._loadSela()]);
         // Restore draft dari localStorage kalau masih ada (misal: tab di-reload)
         try {
           const savedDraft = localStorage.getItem('djp_draft_' + this.form.tgl);
@@ -134,6 +140,24 @@ function djpPlanData() {
         .filter(o => o.odp && o.kab)
         .map(o => ({ ...o, kab: (o.kab||'').toUpperCase() }));
     },
+
+    // ── Daftar ODP SELA (dasar pemilihan ODP). Bila file belum ada → kembali ke aturan lama (port avai > 0) ──
+    async _loadSela() {
+      if (this._sela) return;
+      try {
+        const r = await fetch('data/sela_odp.json', { cache: 'no-cache' });
+        if (!r.ok) throw new Error('belum ada');
+        const j = await r.json(), m = {};
+        Object.entries(j.data || {}).forEach(([k, v]) => { m[djpN(k)] = v; });
+        this._sela = m;
+        this.selaInfo = `Pilihan ODP memakai daftar SELA (${Object.values(m).filter(v => v.hp > 0).length} ODP ada homepass, data ${j.updated || '-'})`;
+      } catch (e) { this._sela = null; this.selaInfo = 'Daftar ODP SELA belum dipasang — pilihan ODP memakai port tersedia'; }
+    },
+    _odpOk(o) {
+      if (this._sela) { const x = this._sela[djpN(o.odp)]; return !!(x && x.hp > 0); }
+      return (o.avai || 0) > 0;
+    },
+    _selaOf(o) { return (this._sela && this._sela[djpN(o.odp)]) || null; },
 
     // ── Load SF (semua aktif di cluster) ──
     async _loadSF() {
@@ -211,13 +235,13 @@ function djpPlanData() {
 
     // ── Getters: statistik avail per desa ──
     get desaStats() {
-      return memo('stats', this.form.kab + '|' + this._odpAll.length, () => this._desaStats());
+      return memo('stats', this.form.kab + '|' + this._odpAll.length + '|' + !!this._sela, () => this._desaStats());
     },
     _desaStats() {
       const kab = this.form.kab;
       const stats = {};
       this._odpAll
-        .filter(o => (!kab || o.kab === kab) && (o.avai||0) > 0)
+        .filter(o => (!kab || o.kab === kab) && this._odpOk(o))
         .forEach(o => {
           const d = this.dId(o.kec, o.desa);
           if (!stats[d]) stats[d] = { avail: 0 };
@@ -274,8 +298,8 @@ function djpPlanData() {
     // Semua desa di kab terpilih yang punya ODP avai > 0 (urut abjad)
     get desaAllKab() {
       const kab = this.form.kab;
-      return memo('desaAll', kab + '|' + this._odpAll.length, () => [...new Set(
-        this._odpAll.filter(o => o.kab === kab && (o.avai||0) > 0 && o.desa).map(o => this.dId(o.kec, o.desa))
+      return memo('desaAll', kab + '|' + this._odpAll.length + '|' + !!this._sela, () => [...new Set(
+        this._odpAll.filter(o => o.kab === kab && this._odpOk(o) && o.desa).map(o => this.dId(o.kec, o.desa))
       )].sort());
     },
     get desaKatReady() { return Object.keys(this.desaKatMap).length > 0; },
@@ -515,7 +539,7 @@ function djpPlanData() {
         const pool = this._odpAll.filter(o =>
           o.kab === this.form.kab &&
           this.desaSelected.includes(this.dId(o.kec, o.desa)) &&
-          (o.avai||0) > 0
+          this._odpOk(o)
         );
 
         if (pool.length === 0) {
@@ -538,12 +562,19 @@ function djpPlanData() {
           if (!ha && hb) return -1;
           if (ha && !hb) return 1;
           if (ha !== hb) return ha < hb ? -1 : 1;  // oldest first
+          // urutan SELA: prioritas P1 dulu, lalu homepass terbanyak; tanpa data SELA → port avai terbanyak
+          const sa = this._selaOf(a), sb = this._selaOf(b);
+          if (sa && sb) {
+            const pa = parseInt(String(sa.p || 'P9').replace(/\D/g, '')) || 9, pb = parseInt(String(sb.p || 'P9').replace(/\D/g, '')) || 9;
+            if (pa !== pb) return pa - pb;
+            if ((sb.hp||0) !== (sa.hp||0)) return (sb.hp||0) - (sa.hp||0);
+          }
           if ((b.avai||0) !== (a.avai||0)) return (b.avai||0) - (a.avai||0);
           return (b.kapasitas||0) - (a.kapasitas||0);
         });
 
-        // 4. Take top N = sfSelected.length * 4
-        const maxOdp = this.sfSelected.length * 4;
+        // 4. Take top N = sfSelected.length * DJP_ODP_PER_SF
+        const maxOdp = this.sfSelected.length * DJP_ODP_PER_SF;
         const chosen = pool.slice(0, maxOdp);
 
         // 5. Urutan geografis ODP terpilih:
@@ -569,7 +600,7 @@ function djpPlanData() {
         const draft = sfObjs.map((sf, i) => ({
           username_sf: sf.username,
           nama_sf: sf.nama,
-          odps: chosen.slice(i * 4, (i + 1) * 4).map(o => ({ ...o })),
+          odps: chosen.slice(i * DJP_ODP_PER_SF, (i + 1) * DJP_ODP_PER_SF).map(o => ({ ...o })),
         }));
 
         this.draftPlan = draft;
@@ -581,9 +612,9 @@ function djpPlanData() {
           }));
         } catch(e) {}
         const total = draft.reduce((s, sf) => s + sf.odps.length, 0);
-        const kurang = draft.filter(sf => sf.odps.length < 4).map(sf => sf.nama_sf);
+        const kurang = draft.filter(sf => sf.odps.length < DJP_ODP_PER_SF).map(sf => sf.nama_sf);
         if (kurang.length) {
-          this._toast(`⚠️ ODP tersedia hanya ${pool.length}. ${kurang.length} SF dapat kurang dari 4 ODP: ${kurang.slice(0,3).join(', ')}${kurang.length>3?'…':''}. Tambah desa bila perlu.`, 'error', 7000);
+          this._toast(`⚠️ ODP tersedia hanya ${pool.length}. ${kurang.length} SF dapat kurang dari ${DJP_ODP_PER_SF} ODP: ${kurang.slice(0,3).join(', ')}${kurang.length>3?'…':''}. Tambah desa bila perlu.`, 'error', 7000);
         } else {
           this._toast(`✅ Draft dibuat: ${total} ODP untuk ${sfObjs.length} SF`, 'success');
         }
@@ -596,7 +627,7 @@ function djpPlanData() {
     // ════════ WIZARD ════════
     get draftTotal()   { return this.draftPlan.reduce((s, sf) => s + sf.odps.length, 0); },
     get draftActive()  { return this.draftPlan.filter(sf => sf.odps.length > 0); },
-    get draftBalanced(){ return this.draftPlan.length > 0 && this.draftPlan.every(sf => sf.odps.length === 4); },
+    get draftBalanced(){ return this.draftPlan.length > 0 && this.draftPlan.every(sf => sf.odps.length === DJP_ODP_PER_SF); },
     get draftDesa()    { return [...new Set(this.draftPlan.flatMap(sf => sf.odps.map(o => o.desa)).filter(Boolean))]; },
     get revSfObj()     { return this.draftPlan[this.revSf] || null; },
     get selectedSfObjs(){ return this.sfSelected.map(u => this.sfList.find(s => s.username === u)).filter(Boolean); },
@@ -702,6 +733,54 @@ function djpPlanData() {
       }
     },
 
+    // ── File upload SELA: SF Code | Homepass ID | Tanggal Penugasan ──
+    // Per ODP di plan dipilih DJP_HP_PER_ODP homepass dari master homepass (file IT):
+    // rumah yang belum dipakai 30 hari terakhir didahulukan, lalu yang terdekat dari titik ODP.
+    async unduhUploadSela(rows, tgl) {
+      if (this.hpExporting) return;
+      rows = (rows || []).map(r => ({ sf: r.username_sf || r[1] || '', odp: r.odp || r[3] || '', lat: +(r.lat || r[8]) || 0, lng: +(r.lng || r[9]) || 0, kab: r.kab || r[5] || '' })).filter(r => r.sf && r.odp);
+      if (!rows.length) { this._toast('Belum ada plan untuk dibuatkan file SELA', 'error'); return; }
+      this.hpExporting = true;
+      try {
+        const slugs = [...new Set(rows.map(r => (clusterOfKab(r.kab) || '').toLowerCase().replace(/\s+/g, '-')).filter(Boolean))];
+        const master = {};
+        for (const sl of slugs) {
+          const j = await fetch('data/homepass/' + sl + '.json', { cache: 'no-cache' }).then(x => { if (!x.ok) throw new Error('Master homepass ' + sl + ' belum ada'); return x.json(); });
+          Object.entries(j.data || {}).forEach(([k, v]) => { master[djpN(k)] = v; });
+        }
+        const KEY = 'djp_hp_used', now = Date.now(); let used = {};
+        try { used = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+        Object.keys(used).forEach(k => { if (now - used[k] > 30 * 864e5) delete used[k]; });
+        const [y, m, d] = String(tgl).split('-'), tglTxt = `${d}-${m}-${y}`;
+        const out = [], kurang = [], pakai = new Set();
+        rows.forEach(r => {
+          const list = (master[djpN(r.odp)] || []).filter(h => !pakai.has(h[0]));
+          let cy = r.lat, cx = r.lng;   // titik ODP; bila kosong pakai titik tengah rumah-rumahnya
+          if (!cy || !cx) { cy = list.reduce((s, h) => s + h[1], 0) / (list.length || 1); cx = list.reduce((s, h) => s + h[2], 0) / (list.length || 1); }
+          const dist = h => (h[1] - cy) ** 2 + (h[2] - cx) ** 2;
+          list.sort((a, b) => ((used[a[0]] ? 1 : 0) - (used[b[0]] ? 1 : 0)) || (dist(a) - dist(b)));
+          const pick = list.slice(0, DJP_HP_PER_ODP);
+          if (pick.length < DJP_HP_PER_ODP) kurang.push(`${r.odp} (${pick.length})`);
+          pick.forEach(h => { pakai.add(h[0]); out.push([r.sf, String(h[0]), tglTxt]); });
+        });
+        if (!out.length) throw new Error('Tidak ada homepass yang cocok dengan ODP di plan ini');
+        const X = window.XLSX || await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload = () => ok(window.XLSX); sc.onerror = () => no(new Error('Gagal memuat pembuat Excel')); document.head.appendChild(sc); });
+        const parts = Math.ceil(out.length / 1000);   // SELA: maksimal 1000 baris per file
+        for (let i = 0; i < parts; i++) {
+          const ws = X.utils.aoa_to_sheet([['SF Code', 'Homepass ID', 'Tanggal Penugasan'], ...out.slice(i * 1000, (i + 1) * 1000)]);
+          Object.keys(ws).forEach(c => { if (c[0] !== '!' && ws[c]) { ws[c].t = 's'; ws[c].v = String(ws[c].v); ws[c].z = '@'; } });
+          ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 18 }];
+          const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Template');
+          X.writeFile(wb, `Upload_Jadwal_SELA_${tglTxt}` + (parts > 1 ? `_bagian${i + 1}` : '') + '.xlsx');
+        }
+        pakai.forEach(id => { used[id] = now; });
+        try { localStorage.setItem(KEY, JSON.stringify(used)); } catch (e) {}
+        this._toast(`✅ File upload SELA: ${out.length} homepass untuk ${new Set(rows.map(r => r.sf)).size} SF` + (parts > 1 ? ` (${parts} file, maks. 1000 baris per file)` : '') +
+          (kurang.length ? ` · ${kurang.length} ODP kurang dari ${DJP_HP_PER_ODP} homepass: ${kurang.slice(0, 3).join(', ')}${kurang.length > 3 ? '…' : ''}` : ''), kurang.length ? 'error' : 'success', 9000);
+      } catch (e) { this._toast('❌ ' + e.message, 'error', 7000); }
+      this.hpExporting = false;
+    },
+
     // ── Save all draft (per SF) ──
     async saveAllDraft() {
       if (this.saving) return;
@@ -756,7 +835,7 @@ function djpPlanData() {
         this.planData = [...sebelumnya, ...allRows.map(r => ({ ...r }))];
         try { localStorage.setItem('djp_plandata_' + tglSimpan, JSON.stringify({ data: this.planData, ts: Date.now() })); } catch(e) {}
         this.savedOk = true;
-        this.savedInfo = { tgl: tglSimpan, odp: d.saved || allRows.length, sf: activeSFs.length };
+        this.savedInfo = { tgl: tglSimpan, odp: d.saved || allRows.length, sf: activeSFs.length, rows: allRows };
         this._toast(`✅ ${d.saved || allRows.length} ODP tersimpan untuk ${activeSFs.length} SF`, 'success');
       } catch(e) {
         // Gagal → draft tetap ada di layar dan di localStorage, user bisa klik Simpan lagi

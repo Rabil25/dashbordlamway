@@ -2563,7 +2563,7 @@
         <div class="section-hdr">
           <div>
             <div class="section-title">Plan DJP — Rencana Kunjungan SF</div>
-            <div class="section-sub">Susun agenda kunjungan ODP untuk Sales Force secara terstruktur</div>
+            <div class="section-sub">Susun agenda kunjungan ODP untuk Sales Force secara terstruktur · <span x-text="selaInfo"></span></div>
           </div>
           <button type="button" class="btn btn-ghost btn-sm" @click="muatUlangSF()" :disabled="sfReloading"
                   title="Ambil ulang daftar SF dari sheet Update SF (tanpa menunggu 30 menit)"
@@ -2745,7 +2745,7 @@
               <div class="wz-prog"><i :style="'width:'+(genStage*25)+'%'"></i></div>
               <span class="wz-prog-n num" x-text="(genStage*25)+'%'"></span>
               <ul class="wz-gen-steps">
-                <template x-for="(t, i) in ['Mengambil ODP tersedia pada desa terpilih','Mengambil riwayat kunjungan (rotasi)','Mengurutkan prioritas & lokasi','Membagi ODP ke SF (maks. 4 ODP/SF)']" :key="i">
+                <template x-for="(t, i) in ['Mengambil ODP tersedia pada desa terpilih','Mengambil riwayat kunjungan (rotasi)','Mengurutkan prioritas & lokasi','Membagi ODP ke SF (maks. 3 ODP/SF)']" :key="i">
                   <li :class="{done: genStage > i, cur: genStage === i && generating}">
                     <span class="wz-gs-ico"></span><span x-text="t"></span>
                   </li>
@@ -2757,7 +2757,7 @@
               <ul>
                 <li>Hanya ODP dengan port tersedia (avai &gt; 0)</li>
                 <li>Prioritas: belum pernah diplan → paling lama tidak diplan → avai terbanyak</li>
-                <li>Maksimal 4 ODP per SF</li>
+                <li>Maksimal 3 ODP per SF (15 homepass)</li>
                 <li>Urut jarak dari kantor referensi (atau lokasi), lalu dibagi per blok</li>
                 <li>Hasil bisa ditinjau sebelum disimpan</li>
               </ul>
@@ -2845,6 +2845,11 @@
               <button type="button" class="btn btn-ghost" @click="document.getElementById('djp-saved').scrollIntoView({behavior:'smooth'})">Lihat plan tersimpan</button>
               <button type="button" class="btn btn-primary" @click="newPlan()">+ Buat plan baru</button>
             </div>
+            <div style="margin-top:12px">
+              <button type="button" class="btn btn-primary" @click="unduhUploadSela(savedInfo && savedInfo.rows, savedInfo && savedInfo.tgl)" :disabled="hpExporting"
+                      x-text="hpExporting ? 'Menyiapkan file…' : '⬇ Unduh file upload SELA (3 ODP × 5 homepass per SF)'"></button>
+              <div style="font-size:11px;color:var(--text-3);margin-top:6px">Format sesuai template SELA: SF Code, Homepass ID, Tanggal Penugasan. Upload di SELA → Jadwal Sales Force → Upload Bulk Journey Plan.</div>
+            </div>
           </div>
 
           <div class="wz-pub" x-show="!savedOk">
@@ -2870,7 +2875,7 @@
               </template>
               <div class="wz-note" :class="draftBalanced ? 'ok' : 'warn'">
                 <b x-text="draftBalanced ? '✓ Distribusi seimbang' : '⚠ Distribusi belum seimbang'"></b>
-                <span x-text="draftBalanced ? 'Semua SF mendapat 4 ODP (maks. 4 ODP/SF).' : 'Ada SF yang mendapat kurang dari 4 ODP. Tetap bisa disimpan, atau kembali tambah desa.'"></span>
+                <span x-text="draftBalanced ? 'Semua SF mendapat 3 ODP (maks. 3 ODP/SF).' : 'Ada SF yang mendapat kurang dari 3 ODP. Tetap bisa disimpan, atau kembali tambah desa.'"></span>
               </div>
             </div>
           </div>
@@ -2892,6 +2897,7 @@
             <div class="wz-foot-r">
               <input type="date" class="select" x-model="viewTgl" @change="loadPlan(true)" aria-label="Tanggal plan">
               <button type="button" class="btn btn-ghost btn-sm" @click="loadPlan(true)" :disabled="planLoading" x-text="planLoading ? 'Memuat…' : '↻ Muat'"></button>
+              <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="unduhUploadSela(planData, viewTgl)" :disabled="hpExporting" title="File SF Code / Homepass ID / Tanggal untuk Upload Bulk Journey Plan di SELA" x-text="hpExporting ? 'Menyiapkan…' : '⬇ File upload SELA'"></button>
             </div>
           </div>
           <div x-show="planLoading" class="wz-list-empty">Memuat plan…</div>
