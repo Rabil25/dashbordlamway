@@ -98,6 +98,8 @@ function handleDJP(type, params) {
     case 'djp_daily':             return djpDaily(params);
     case 'djp_odp_list':          return djpOdpList(params);
     case 'djp_plan_history':      return djpPlanHistory(params);
+    case 'djp_hp_plan_save':      return djpHpSave_(params, 'plan');
+    case 'djp_hp_real_save':      return djpHpSave_(params, 'real');
     default:
       return { ok:false, error:'DJP type tidak dikenal: ' + type };
   }
@@ -1014,4 +1016,59 @@ function djpDetailSave_(rows, by, rMin, rMax) {
   } catch (e) {
     return { ok:false, error:'djpDetailSave: ' + e.message };
   } finally { lock.releaseLock(); }
+}
+
+
+// ================================================================
+//  CATATAN PER HOMEPASS
+//  DJP_Plan_Homepass      : homepass yang masuk file upload SELA (dari Plan DJP)
+//  DJP_Realisasi_Homepass : homepass berstatus CHECKOUT dari file Detail DJP
+//  Kolom: TGL | SF_CODE | ODP | HOMEPASS_ID | OLEH | WAKTU
+//  plan → ditambahkan (append). real → tanggal yang sama diganti (upload ulang tidak dobel).
+// ================================================================
+const HP_HEAD = ['TGL','SF_CODE','ODP','HOMEPASS_ID','OLEH','WAKTU'];
+function djpHpSheet_(nama) {
+  const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
+  let ws = ss.getSheetByName(nama);
+  if (!ws) ws = ss.insertSheet(nama);
+  if (ws.getLastRow() === 0) {
+    ws.getRange(1, 1, 1, HP_HEAD.length).setValues([HP_HEAD]).setFontWeight('bold');
+    ws.setFrozenRows(1);
+    ws.getRange('A:D').setNumberFormat('@');
+  }
+  return ws;
+}
+function djpHpSave_(params, jenis) {
+  const auth = verifyToken(params.session_token || '');
+  if (!auth.ok) return auth;
+  let rows;
+  try { rows = Array.isArray(params.rows) ? params.rows : JSON.parse(params.rows || '[]'); } catch (e) { return { ok:false, error:'Format rows tidak valid.' }; }
+  rows = (rows || []).filter(r => r && r.tgl && r.hp);
+  if (!rows.length) return { ok:false, error:'rows kosong.' };
+  const nama = jenis === 'plan' ? 'DJP_Plan_Homepass' : 'DJP_Realisasi_Homepass';
+  const now = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+  const out = rows.map(r => [djpNormTgl(r.tgl), String(r.sf || ''), String(r.odp || ''), String(r.hp), auth.user.username, now]);
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ws = djpHpSheet_(nama);
+    if (jenis === 'real') {
+      // ganti tanggal yang ada di kiriman ini
+      const tgls = {}; out.forEach(r => tgls[r[0]] = 1);
+      const n = ws.getLastRow() - 1;
+      if (n > 0) {
+        const lama = ws.getRange(2, 1, n, HP_HEAD.length).getValues();
+        const sisa = lama.filter(r => !tgls[djpNormTgl(r[0])]);
+        if (sisa.length !== lama.length) {
+          ws.getRange(2, 1, n, HP_HEAD.length).clearContent();
+          if (sisa.length) { ws.getRange(2, 1, sisa.length, 1).setNumberFormat('@'); ws.getRange(2, 1, sisa.length, HP_HEAD.length).setValues(sisa.map(r => { r[0] = djpNormTgl(r[0]); return r; })); }
+        }
+      }
+    }
+    for (let i = 0; i < out.length; i += 5000) {
+      const b = out.slice(i, i + 5000), row = ws.getLastRow() + 1;
+      ws.getRange(row, 1, b.length, 4).setNumberFormat('@');
+      ws.getRange(row, 1, b.length, HP_HEAD.length).setValues(b);
+    }
+  } finally { lock.releaseLock(); }
+  return { ok:true, saved: out.length };
 }

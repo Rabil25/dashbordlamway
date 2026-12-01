@@ -9,7 +9,7 @@
 
 const { getAllData, getRawSheetCached, getListBulan, normPeriod, getArpuDesa } = require('../lib/sheets');
 const { verifySession } = require('../lib/session');
-const { getPlanMonth, getRealMonth } = require('../lib/plan');
+const { getPlanMonth, getRealMonth, getHpHist } = require('../lib/plan');
 
 // Token bersama lama HANYA berlaku bila env DATA_TOKEN diisi di Vercel
 // (untuk integrasi non-browser, mis. bot). Tidak ada lagi nilai default di kode.
@@ -63,6 +63,9 @@ module.exports = async function handler(req, res) {
         break;
       case 'arpu_desa':
         data = await getArpuDesa();
+        break;
+      case 'djp_hp_hist':
+        data = await getHpHist();
         break;
       case 'djp_real':
         data = await getRealMonth(normPeriod(bulan));

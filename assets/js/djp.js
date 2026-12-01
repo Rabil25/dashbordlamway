@@ -748,20 +748,34 @@ function djpPlanData() {
           const j = await fetch('data/homepass/' + sl + '.json', { cache: 'no-cache' }).then(x => { if (!x.ok) throw new Error('Master homepass ' + sl + ' belum ada'); return x.json(); });
           Object.entries(j.data || {}).forEach(([k, v]) => { master[djpN(k)] = v; });
         }
-        const KEY = 'djp_hp_used', now = Date.now(); let used = {};
+        // Riwayat bersama (spreadsheet): rumah dikunjungi & rumah sudah diplan
+        let vis = {}, pln = {};
+        try {
+          const h = await fetch('/api/data?type=djp_hp_hist', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('wok_token') || '') } }).then(x => x.json());
+          if (h && h.ok) { vis = h.visited || {}; pln = h.planned || {}; }
+        } catch (e) {}
+        const KEY = 'djp_hp_used', now = Date.now(); let used = {};   // cadangan lokal bila spreadsheet belum tercatat
         try { used = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
-        Object.keys(used).forEach(k => { if (now - used[k] > 30 * 864e5) delete used[k]; });
+        Object.keys(used).forEach(k => { if (now - used[k] > 15 * 864e5) delete used[k]; });
         const [y, m, d] = String(tgl).split('-'), tglTxt = `${d}-${m}-${y}`;
-        const out = [], kurang = [], pakai = new Set();
+        const hari = t => Math.round((new Date(tgl + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5);
+        // Aturan: dikunjungi < 15 hari → tidak dipilih; sudah diplan 0–7 hari sebelumnya (atau tanggal ini) → tidak dipilih
+        const boleh = id => { const v = vis[id], p = pln[id];
+          if (v && hari(v) >= 0 && hari(v) < 15) return false;
+          if (p && hari(p) >= 0 && hari(p) <= 7 && !(v && v >= p)) return false;
+          return true; };
+        const out = [], kurang = [], pakai = new Set(), catat = [];
         rows.forEach(r => {
-          const list = (master[djpN(r.odp)] || []).filter(h => !pakai.has(h[0]));
+          const list = (master[djpN(r.odp)] || []).filter(h => !pakai.has(h[0]) && boleh(h[0]));
           let cy = r.lat, cx = r.lng;   // titik ODP; bila kosong pakai titik tengah rumah-rumahnya
           if (!cy || !cx) { cy = list.reduce((s, h) => s + h[1], 0) / (list.length || 1); cx = list.reduce((s, h) => s + h[2], 0) / (list.length || 1); }
           const dist = h => (h[1] - cy) ** 2 + (h[2] - cx) ** 2;
-          list.sort((a, b) => ((used[a[0]] ? 1 : 0) - (used[b[0]] ? 1 : 0)) || (dist(a) - dist(b)));
+          // prioritas: belum pernah dikunjungi → kunjungan terlama → terdekat dari ODP
+          const lv = h => vis[h[0]] || (used[h[0]] ? new Date(used[h[0]]).toISOString().slice(0, 10) : '');
+          list.sort((a, b) => { const va = lv(a), vb = lv(b); if (!va !== !vb) return va ? 1 : -1; if (va !== vb) return va < vb ? -1 : 1; return dist(a) - dist(b); });
           const pick = list.slice(0, DJP_HP_PER_ODP);
           if (pick.length < DJP_HP_PER_ODP) kurang.push(`${r.odp} (${pick.length})`);
-          pick.forEach(h => { pakai.add(h[0]); out.push([r.sf, String(h[0]), tglTxt]); });
+          pick.forEach(h => { pakai.add(h[0]); out.push([r.sf, String(h[0]), tglTxt]); catat.push({ tgl, sf: r.sf, odp: r.odp, hp: String(h[0]) }); });
         });
         if (!out.length) throw new Error('Tidak ada homepass yang cocok dengan ODP di plan ini');
         const X = window.XLSX || await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload = () => ok(window.XLSX); sc.onerror = () => no(new Error('Gagal memuat pembuat Excel')); document.head.appendChild(sc); });
@@ -775,6 +789,10 @@ function djpPlanData() {
         }
         pakai.forEach(id => { used[id] = now; });
         try { localStorage.setItem(KEY, JSON.stringify(used)); } catch (e) {}
+        // catat ke spreadsheet (DJP_Plan_Homepass) di latar belakang — tidak menahan unduhan
+        fetch(this._gasUrl(), { method: 'POST', body: JSON.stringify({ type: 'djp_hp_plan_save', session_token: localStorage.getItem('wok_token') || '', rows: catat }) })
+          .then(x => x.json()).then(j => { if (!j.ok) throw new Error(j.error); })
+          .catch(e => this._toast('⚠ File sudah terunduh, tapi catatan homepass gagal disimpan ke spreadsheet: ' + e.message, 'error', 8000));
         this._toast(`✅ File upload SELA: ${out.length} homepass untuk ${new Set(rows.map(r => r.sf)).size} SF` + (parts > 1 ? ` (${parts} file, maks. 1000 baris per file)` : '') +
           (kurang.length ? ` · ${kurang.length} ODP kurang dari ${DJP_HP_PER_ODP} homepass: ${kurang.slice(0, 3).join(', ')}${kurang.length > 3 ? '…' : ''}` : ''), kurang.length ? 'error' : 'success', 9000);
       } catch (e) { this._toast('❌ ' + e.message, 'error', 7000); }
@@ -1032,7 +1050,7 @@ function djpRealData() {
       const od = await getOdpJson(), list = Array.isArray(od) ? od : (od.data || []), map = {};
       const N = s => String(s || '').toUpperCase().replace(/\s+/g, '');
       list.forEach(o => { map[N(o.odp)] = o; });
-      const g = {}, unk = new Set(), avail = {}; let done = 0, tugas = 0;
+      const g = {}, unk = new Set(), avail = {}, hp = []; let done = 0, tugas = 0;
       all.forEach(r => {
         const tgl = this._tgl(r['TANGGAL_TUGAS']), sf = String(r['SF_CODE'] || '').trim().toUpperCase(); if (!tgl || !sf) return;
         const odp = String(r['ODP'] || '').trim(), o = map[N(odp)];
@@ -1042,11 +1060,12 @@ function djpRealData() {
         const x = g[k] = g[k] || { tgl, kode_sf: sf, nama_sf: String(r['SF_NAMA'] || '').trim(), kab, kec, desa, odps: new Set(), dik: 0, target: 0 };
         x.target++; tugas++;
         const st = String(r['STATUS_DJP'] || '').trim().toUpperCase();
-        if (st === 'CHECKOUT' || st === 'CHECKIN') { x.dik++; x.odps.add(odp); done++; }
+        if (st === 'CHECKOUT' || st === 'CHECKIN') { x.dik++; x.odps.add(odp); done++; const h = String(r['HOMEPASS_ID'] || '').replace(/[^0-9]/g, ''); if (h) hp.push({ tgl, sf, odp, hp: h }); }
         else if (st === 'AVAILABLE') avail[tgl] = (avail[tgl] || 0) + 1;   // belum dikerjakan, file diunduh sebelum cutoff
       });
       const rows = Object.values(g).map(x => ({ tgl: x.tgl, kode_sf: x.kode_sf, nama_sf: x.nama_sf, kab: x.kab, kec: x.kec, desa: x.desa,
         jml_odp: x.odps.size, dikunjungi: x.dik, target: x.target }));
+      this._hpReal = hp;
       return { rows, done, tugas, unknown: unk.size, avail };
     },
 
@@ -1072,8 +1091,21 @@ function djpRealData() {
             const d = await res.json(); if (!d.ok) throw new Error(d.error || 'Upload gagal'); Object.keys(tot).forEach(k => tot[k] += d[k] || 0); };
           for (const t of tgls) { const part = rows.filter(r => r.tgl === t); if (buf.length && buf.length + part.length > CH) { await send(buf); buf = []; } buf = buf.concat(part); this.msg = `⏳ Sedang diproses server, mohon tunggu… jangan tutup halaman (${rows.length} baris)`; }
           if (buf.length) await send(buf);
-          this.msg = `✅ Detail DJP tersimpan ke DJP_Realisasi_Baru: ${tot.baris} baris SF×desa×hari · ${tot.dikunjungi} baris dikunjungi > 0 · ${tot.terplan} baris ada plan` + (tot.replaced ? ` · ${tot.replaced} baris lama diganti` : '');
-          this.csvRows = []; this.csvPreview = []; this.detailRows = []; this.fileName = '';
+          // catatan per homepass (rumah yang sudah dikunjungi) → DJP_Realisasi_Homepass
+          let hpInfo = '';
+          const hpRows = this._hpReal || [];
+          if (hpRows.length) {
+            try {
+              for (let i = 0; i < hpRows.length; i += 8000) {
+                this.msg = `⏳ Menyimpan catatan rumah yang dikunjungi… (${Math.min(i + 8000, hpRows.length)}/${hpRows.length})`;
+                const r2 = await fetch(gasUrl, { method:'POST', body: JSON.stringify({ type:'djp_hp_real_save', session_token:st, rows: hpRows.slice(i, i + 8000) }) });
+                const d2 = await r2.json(); if (!d2.ok) throw new Error(d2.error || 'gagal');
+              }
+              hpInfo = ` · ${hpRows.length} rumah dikunjungi tercatat`;
+            } catch (e) { hpInfo = ' · ⚠ catatan per rumah gagal disimpan (' + e.message + '); pastikan Apps Script versi terbaru sudah di-deploy'; }
+          }
+          this.msg = `✅ Detail DJP tersimpan ke DJP_Realisasi_Baru: ${tot.baris} baris SF×desa×hari · ${tot.dikunjungi} baris dikunjungi > 0 · ${tot.terplan} baris ada plan` + (tot.replaced ? ` · ${tot.replaced} baris lama diganti` : '') + hpInfo;
+          this.csvRows = []; this.csvPreview = []; this.detailRows = []; this.fileName = ''; this._hpReal = [];
         } catch (e) { this.msg = '❌ ' + e.message; }
         this.uploading = false; return;
       }
