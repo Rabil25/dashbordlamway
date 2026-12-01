@@ -920,6 +920,7 @@ function app() {
       const last = ymd(now); now.setDate(now.getDate() - 1); const prev = ymd(now);
       const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
       const fmt = t => (+t.slice(6,8)) + ' ' + BLN[+t.slice(4,6)-1] + ' ' + t.slice(0,4);
+      const adaHariIni = io.some(r => String(r[C.DATE_IO]) === last);
       const build = agencyOnly => {
         const rows = kabs.map(k => ({ kab: k, tl: TL, jam: RANGES.map(() => 0), total: 0, kemarin: 0 }));
         const by = Object.fromEntries(rows.map(x => [x.kab, x]));
@@ -932,9 +933,8 @@ function app() {
         });
         const tot = { kab: 'TOTAL ' + this.cluster.toUpperCase(), tl: '', jam: RANGES.map((_, i) => rows.reduce((s, x) => s + x.jam[i], 0)),
           total: rows.reduce((s, x) => s + x.total, 0), kemarin: rows.reduce((s, x) => s + x.kemarin, 0), isTotal: true };
-        return [...rows, tot].map(x => ({ ...x, dod: x.kemarin ? Math.round((x.total - x.kemarin) / x.kemarin * 100) : null }));
+        return [...rows, tot].map(x => ({ ...x, dod: x.kemarin && adaHariIni ? Math.round((x.total - x.kemarin) / x.kemarin * 100) : null }));
       };
-      const adaHariIni = io.some(r => String(r[C.DATE_IO]) === last);
       return { tgl: fmt(last), tglKemarin: fmt(prev), adaHariIni, ranges: RANGES, tabel: [
         { judul: 'Semua channel', rows: build(false) }, { judul: 'Agency (SF)', rows: build(true) } ] };
     },
