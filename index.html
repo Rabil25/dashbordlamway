@@ -1487,7 +1487,7 @@
                   <thead><tr>
                     <th style="text-align:left">Kabupaten</th>
                     <template x-for="r in d2dIoJam.ranges" :key="r"><th x-text="r.replace('R : ','')"></th></template>
-                    <th>Total</th><th>Hari sebelumnya</th><th>Naik / turun</th>
+                    <th style="min-width:90px;background:var(--brand);color:#fff">Total</th><th>Hari sebelumnya</th><th>Naik / turun</th>
                   </tr></thead>
                   <tbody>
                     <template x-for="x in tb.rows" :key="x.kab">
@@ -1496,7 +1496,7 @@
                         <template x-for="(v,i) in x.jam" :key="i">
                           <td :class="x.isTotal ? '' : hmClass(v, Math.max(1, ...tb.rows.filter(y=>!y.isTotal).flatMap(y=>y.jam)))" x-text="v || '-'"></td>
                         </template>
-                        <td style="font-weight:700" x-text="x.total || '-'"></td>
+                        <td style="min-width:90px;font-weight:800;font-size:15px;background:var(--brand-dim);color:var(--brand);border-left:2px solid var(--brand);border-right:2px solid var(--brand)" x-text="x.total || '-'"></td>
                         <td x-text="x.kemarin || '-'"></td>
                         <td :style="'font-weight:600;color:' + (x.dod==null ? 'var(--text-3)' : x.dod >= 0 ? '#16a34a' : '#dc2626')"
                             x-text="x.dod==null ? '-' : (x.dod > 0 ? '+' : '') + x.dod + '%'"></td>
