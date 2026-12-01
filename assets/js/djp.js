@@ -1179,8 +1179,7 @@ function djpDailyData() {
       this.loadingDaily = true;
       this.dailyData = null;
       try {
-        const url = `${gasUrl}?type=djp_daily&session_token=${encodeURIComponent(st)}&tgl=${this.dailyTgl}`;
-        const r = await fetch(url);
+        const r = await fetch(`/api/data?type=djp_daily&tgl=${this.dailyTgl}&segar=1`, { headers: { Authorization: 'Bearer ' + st } });
         const d = await r.json();
         if (!d.ok) throw new Error(d.error||'Gagal load');
         // GAS returns { ok, total_sf, total_plan, total_real, rows:[{nama_sf,username_sf,odp,checkin_jam,realisasi}], summary }
@@ -1242,7 +1241,7 @@ function djpOdpListData() {
         // 1. ODP base data dari data/odp.json (sudah di-export script, cepat)
         const [jsonRes, gasRes] = await Promise.all([
           fetchOdpJson(),
-          fetch(`${gasUrl}?type=djp_odp_list&session_token=${encodeURIComponent(st)}&bulan=${this.bulan}`),
+          fetch(`/api/data?type=djp_odp_list&bulan=${this.bulan}`, { headers: { Authorization: 'Bearer ' + st } }),
         ]);
         const rawJson = await jsonRes.json();
         // odp.json bisa { updated, total, data:[...] } atau langsung array
