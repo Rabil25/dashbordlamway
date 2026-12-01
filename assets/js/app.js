@@ -511,6 +511,8 @@ function app() {
             if (!bulanAvail.includes(bulanStr)) {
               // Bulan terpilih belum punya data (mis. tanggal 1) → pindah ke periode terakhir yang ada, muat ulang
               this.cfg.bulan = [...bulanAvail].sort().pop();
+              // rentang tanggal ikut bulan pengganti: 1 s.d. akhir bulan (bukan tanggal hari ini)
+              this.cfg.tglAwal = 1; this.cfg.tglAkhir = daysInPeriod(this.cfg.bulan);
               this.loading = false;
               return this.loadData(forceRefresh);
             }
@@ -912,10 +914,10 @@ function app() {
       const kabs = CLUSTER[this.cluster]?.kab || [];
       const TL = { 'Lampung Barat': 'Andres Welsen', 'Way Kanan': 'Agus Setiawan' }[this.cluster] || '';
       const io = this.filteredRows.filter(r => (r[C.VAL_IO]||'').toString().trim() && String(r[C.DATE_IO]||'').length === 8);
-      const last = io.reduce((m, r) => String(r[C.DATE_IO]) > m ? String(r[C.DATE_IO]) : m, '');
-      if (!last) return { tgl: '', ranges: RANGES, tabel: [] };
-      const d = new Date(+last.slice(0,4), +last.slice(4,6) - 1, +last.slice(6,8)); d.setDate(d.getDate() - 1);
-      const prev = d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+      // Hari ini & kemarin menurut jam WIB (bukan tanggal terakhir di data, tidak terikat bulan terpilih)
+      const ymd = x => x.getFullYear() + String(x.getMonth()+1).padStart(2,'0') + String(x.getDate()).padStart(2,'0');
+      const now = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jakarta' }));
+      const last = ymd(now); now.setDate(now.getDate() - 1); const prev = ymd(now);
       const BLN = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
       const fmt = t => (+t.slice(6,8)) + ' ' + BLN[+t.slice(4,6)-1] + ' ' + t.slice(0,4);
       const build = agencyOnly => {
@@ -932,7 +934,8 @@ function app() {
           total: rows.reduce((s, x) => s + x.total, 0), kemarin: rows.reduce((s, x) => s + x.kemarin, 0), isTotal: true };
         return [...rows, tot].map(x => ({ ...x, dod: x.kemarin ? Math.round((x.total - x.kemarin) / x.kemarin * 100) : null }));
       };
-      return { tgl: fmt(last), tglKemarin: fmt(prev), ranges: RANGES, tabel: [
+      const adaHariIni = io.some(r => String(r[C.DATE_IO]) === last);
+      return { tgl: fmt(last), tglKemarin: fmt(prev), adaHariIni, ranges: RANGES, tabel: [
         { judul: 'Semua channel', rows: build(false) }, { judul: 'Agency (SF)', rows: build(true) } ] };
     },
 

@@ -1477,7 +1477,7 @@
         <div class="card" style="margin-bottom:16px">
           <div class="section-hdr">
             <div class="section-title">Input Order (IO) per Rentang Jam</div>
-            <div class="section-sub" x-text="d2dIoJam.tgl ? 'Tanggal IO terakhir: ' + d2dIoJam.tgl + ' · dibandingkan ' + d2dIoJam.tglKemarin : 'Belum ada data IO'"></div>
+            <div class="section-sub" x-text="'Hari ini: ' + d2dIoJam.tgl + ' · dibandingkan kemarin: ' + d2dIoJam.tglKemarin + (d2dIoJam.adaHariIni ? '' : ' · IO hari ini belum ada di data')"></div>
           </div>
           <template x-for="tb in d2dIoJam.tabel" :key="tb.judul">
             <div style="margin-bottom:14px">
@@ -1487,7 +1487,7 @@
                   <thead><tr>
                     <th style="text-align:left">Kabupaten</th>
                     <template x-for="r in d2dIoJam.ranges" :key="r"><th x-text="r.replace('R : ','')"></th></template>
-                    <th style="min-width:90px;background:var(--brand);color:#fff">Total</th><th>Hari sebelumnya</th><th>Naik / turun</th>
+                    <th style="min-width:90px;background:var(--brand);color:#fff">Total hari ini</th><th>Kemarin</th><th>Naik / turun</th>
                   </tr></thead>
                   <tbody>
                     <template x-for="x in tb.rows" :key="x.kab">
