@@ -360,6 +360,8 @@ function djpPlanDelete(params) {
     const keySet = {};
     keySet[tgl + '|' + username_sf] = true;
     const deleted = djpDeletePlanRows_(ws, keySet);
+    // homepass yang dipilih untuk plan ini ikut dihapus (rumahnya bebas dipilih lagi)
+    try { const wh = ss.getSheetByName('DJP_Plan_Homepass'); if (wh) djpHpDeleteKeys_(wh, keySet); } catch(e) {}
 
     // Invalidate cache
     try { CacheService.getScriptCache().remove('djp_plan_' + tgl); } catch(e) {}
@@ -1030,6 +1032,15 @@ function djpDetailSave_(rows, by, rMin, rMax) {
 //  plan → ditambahkan (append). real → tanggal yang sama diganti (upload ulang tidak dobel).
 // ================================================================
 const HP_HEAD = ['TGL','SF_CODE','ODP','HOMEPASS_ID','OLEH','WAKTU'];
+// Hapus catatan homepass untuk pasangan tanggal|SF (dibaca hanya kolom A:B)
+function djpHpDeleteKeys_(ws, keySet) {
+  const last = ws.getLastRow(); if (last < 2) return 0;
+  const vals = ws.getRange(2, 1, last - 1, 2).getValues(), hit = [];
+  for (let i = 0; i < vals.length; i++) if (keySet[djpNormTgl(vals[i][0]) + '|' + String(vals[i][1] || '').trim()]) hit.push(i + 2);
+  let end = hit.length - 1;
+  while (end >= 0) { let s = end; while (s > 0 && hit[s - 1] === hit[s] - 1) s--; ws.deleteRows(hit[s], end - s + 1); end = s - 1; }
+  return hit.length;
+}
 function djpHpSheet_(nama) {
   const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
   let ws = ss.getSheetByName(nama);
@@ -1054,6 +1065,11 @@ function djpHpSave_(params, jenis) {
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const ws = djpHpSheet_(nama);
+    if (jenis === 'plan') {
+      // ganti catatan tanggal|SF yang dikirim (unduh ulang / pilih ulang tidak membuat data dobel)
+      const keys = {}; out.forEach(r => keys[r[0] + '|' + r[1]] = 1);
+      djpHpDeleteKeys_(ws, keys);
+    }
     if (jenis === 'real') {
       // ganti tanggal yang ada di kiriman ini
       const tgls = {}; out.forEach(r => tgls[r[0]] = 1);

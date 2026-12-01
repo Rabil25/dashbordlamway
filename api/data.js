@@ -68,7 +68,8 @@ module.exports = async function handler(req, res) {
         data = await getPlanHist(req.query.kab || '');
         break;
       case 'djp_hp_hist':
-        data = await getHpHist();
+        if (req.query.segar) require('../lib/plan').resetHpHist();
+        data = await getHpHist(req.query.tgl || '');
         break;
       case 'djp_real':
         data = await getRealMonth(normPeriod(bulan));

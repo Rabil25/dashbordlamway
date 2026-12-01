@@ -2898,6 +2898,7 @@
               <input type="date" class="select" x-model="viewTgl" @change="loadPlan(true)" aria-label="Tanggal plan">
               <button type="button" class="btn btn-ghost btn-sm" @click="loadPlan(true)" :disabled="planLoading" x-text="planLoading ? 'Memuat…' : '↻ Muat'"></button>
               <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="unduhUploadSela(planData, viewTgl)" :disabled="hpExporting" title="File SF Code / Homepass ID / Tanggal untuk Upload Bulk Journey Plan di SELA" x-text="hpExporting ? 'Menyiapkan…' : '⬇ File upload SELA'"></button>
+              <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="unduhUploadSela(planData, viewTgl, true)" :disabled="hpExporting" title="Ganti rumah yang sudah tercatat untuk tanggal ini dengan rumah lain">↺ Pilih ulang rumah</button>
             </div>
           </div>
           <div x-show="planLoading" class="wz-list-empty">Memuat plan…</div>
