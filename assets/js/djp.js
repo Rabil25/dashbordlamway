@@ -805,14 +805,15 @@ function djpPlanData() {
           const j = await fetch(this._gasUrl(), { method: 'POST', body: JSON.stringify({ type: 'djp_hp_plan_save', session_token: localStorage.getItem('wok_token') || '', rows: catat }) }).then(x => x.json()).catch(e => ({ ok: false, error: e.message }));
           if (!j.ok) this._toast('⚠ Catatan homepass gagal disimpan ke spreadsheet (' + (j.error || 'koneksi') + '). File tetap diunduh.', 'error', 8000);
         }
-        const X = window.XLSX || await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; sc.onload = () => ok(window.XLSX); sc.onerror = () => no(new Error('Gagal memuat pembuat Excel')); document.head.appendChild(sc); });
+        // File dibuat meniru persis template SELA (Apache POI): teks di sharedStrings, format sel Teks (@), sheet "Template".
+        // File buatan pustaka Excel biasa ditolak SELA sebelum dibuka-simpan ulang di Excel.
+        const JSZip = window.JSZip || await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js'; sc.onload = () => ok(window.JSZip); sc.onerror = () => no(new Error('Gagal memuat pembuat file')); document.head.appendChild(sc); });
         const parts = Math.ceil(out.length / 1000);   // SELA: maksimal 1000 baris per file
         for (let i = 0; i < parts; i++) {
-          const ws = X.utils.aoa_to_sheet([['SF Code', 'Homepass ID', 'Tanggal Penugasan'], ...out.slice(i * 1000, (i + 1) * 1000)]);
-          Object.keys(ws).forEach(c => { if (c[0] !== '!' && ws[c]) { ws[c].t = 's'; ws[c].v = String(ws[c].v); ws[c].z = '@'; } });
-          ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 18 }];
-          const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Template');
-          X.writeFile(wb, `Upload_Jadwal_SELA_${tglTxt}` + (parts > 1 ? `_bagian${i + 1}` : '') + '.xlsx', { bookType: 'xlsx', bookSST: true });   // teks di sharedStrings, seperti template SELA
+          const blob = await djpSelaXlsx(JSZip, [['SF Code', 'Homepass ID', 'Tanggal Penugasan'], ...out.slice(i * 1000, (i + 1) * 1000)]);
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+          a.download = `Upload_Jadwal_SELA_${tglTxt}` + (parts > 1 ? `_bagian${i + 1}` : '') + '.xlsx';
+          document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
         }
         const ket = [dipakaiUlang ? `${dipakaiUlang} SF memakai rumah yang sudah tercatat` : '', dipilihBaru ? `${dipilihBaru} SF dipilihkan rumah ${ulang ? 'baru (pilih ulang)' : 'baru'}` : ''].filter(Boolean).join(', ');
         this._toast(`✅ File upload SELA: ${out.length} homepass (${ket})` + (parts > 1 ? ` · ${parts} file, maks. 1000 baris per file` : '') +
@@ -1293,4 +1294,26 @@ function djpOdpListData() {
       this.loading = false;
     },
   };
+}
+
+// ── File upload SELA: susun .xlsx dengan struktur yang sama persis dengan template SELA (Apache POI) ──
+async function djpSelaXlsx(JSZip, aoa) {
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const sst = [], idx = new Map();
+  const si = v => { v = String(v ?? ''); if (!idx.has(v)) { idx.set(v, sst.length); sst.push(v); } return idx.get(v); };
+  let n = 0;
+  const col = c => 'ABC'[c];
+  const rows = aoa.map((r, ri) => '<row r="' + (ri + 1) + '">' + r.map((v, ci) => { n++; return '<c r="' + col(ci) + (ri + 1) + '" s="1" t="s"><v>' + si(v) + '</v></c>'; }).join('') + '</row>').join('');
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const z = new JSZip();
+  z.file('[Content_Types].xml', H + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default ContentType="application/vnd.openxmlformats-package.relationships+xml" Extension="rels"/><Default ContentType="application/xml" Extension="xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml" PartName="/docProps/app.xml"/><Override ContentType="application/vnd.openxmlformats-package.core-properties+xml" PartName="/docProps/core.xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml" PartName="/xl/sharedStrings.xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml" PartName="/xl/styles.xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml" PartName="/xl/workbook.xml"/><Override ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml" PartName="/xl/worksheets/sheet1.xml"/></Types>');
+  z.file('_rels/.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="xl/workbook.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/><Relationship Id="rId2" Target="docProps/app.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties"/><Relationship Id="rId3" Target="docProps/core.xml" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"/></Relationships>');
+  z.file('docProps/app.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Apache POI</Application></Properties>');
+  z.file('docProps/core.xml', H + '<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dcterms:created xsi:type="dcterms:W3CDTF">' + new Date().toISOString().slice(0, 19) + 'Z</dcterms:created><dc:creator>Apache POI</dc:creator></cp:coreProperties>');
+  z.file('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr date1904="false"/><bookViews><workbookView activeTab="0"/></bookViews><sheets><sheet name="Template" r:id="rId3" sheetId="1"/></sheets></workbook>');
+  z.file('xl/_rels/workbook.xml.rels', H + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Target="sharedStrings.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings"/><Relationship Id="rId2" Target="styles.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"/><Relationship Id="rId3" Target="worksheets/sheet1.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"/></Relationships>');
+  z.file('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="0"/><fonts count="1"><font><sz val="11.0"/><color indexed="8"/><name val="Calibri"/><family val="2"/><scheme val="minor"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="darkGray"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="true"/></cellXfs></styleSheet>');
+  z.file('xl/sharedStrings.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<sst count="' + n + '" uniqueCount="' + sst.length + '" xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' + sst.map(v => '<si><t>' + esc(v) + '</t></si>').join('') + '</sst>');
+  z.file('xl/worksheets/sheet1.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><dimension ref="A1:C' + aoa.length + '"/><sheetViews><sheetView workbookViewId="0" tabSelected="true"/></sheetViews><sheetFormatPr defaultRowHeight="15.0"/><cols><col min="1" max="1" style="1" width="14.0" customWidth="true"/><col min="2" max="2" style="1" width="14.0" customWidth="true"/><col min="3" max="3" style="1" width="18.0" customWidth="true"/></cols><sheetData>' + rows + '</sheetData><pageMargins bottom="0.75" footer="0.3" header="0.3" left="0.7" right="0.7" top="0.75"/></worksheet>');
+  return z.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
