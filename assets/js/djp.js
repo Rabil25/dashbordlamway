@@ -154,7 +154,8 @@ function djpPlanData() {
       } catch (e) { this._sela = null; this.selaInfo = 'Daftar ODP SELA belum dipasang — pilihan ODP memakai port tersedia'; }
     },
     _odpOk(o) {
-      if (this._sela) { const x = this._sela[djpN(o.odp)]; return !!(x && x.hp > 0); }
+      // tercatat di SELA → harus ada homepass; belum tercatat di SELA (mis. ODP baru) → pakai port tersedia
+      if (this._sela) { const x = this._sela[djpN(o.odp)]; if (x) return x.hp > 0; }
       return (o.avai || 0) > 0;
     },
     _selaOf(o) { return (this._sela && this._sela[djpN(o.odp)]) || null; },
@@ -562,6 +563,7 @@ function djpPlanData() {
           if (ha !== hb) return ha < hb ? -1 : 1;  // oldest first
           // urutan SELA: prioritas P1 dulu, lalu homepass terbanyak; tanpa data SELA → port avai terbanyak
           const sa = this._selaOf(a), sb = this._selaOf(b);
+          if (!!sa !== !!sb) return sa ? -1 : 1; // yang sudah ada di SELA didahulukan
           if (sa && sb) {
             const pa = parseInt(String(sa.p || 'P9').replace(/\D/g, '')) || 9, pb = parseInt(String(sb.p || 'P9').replace(/\D/g, '')) || 9;
             if (pa !== pb) return pa - pb;
