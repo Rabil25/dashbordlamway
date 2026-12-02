@@ -812,7 +812,7 @@ function djpPlanData() {
           Object.keys(ws).forEach(c => { if (c[0] !== '!' && ws[c]) { ws[c].t = 's'; ws[c].v = String(ws[c].v); ws[c].z = '@'; } });
           ws['!cols'] = [{ wch: 14 }, { wch: 14 }, { wch: 18 }];
           const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, 'Template');
-          X.writeFile(wb, `Upload_Jadwal_SELA_${tglTxt}` + (parts > 1 ? `_bagian${i + 1}` : '') + '.xlsx');
+          X.writeFile(wb, `Upload_Jadwal_SELA_${tglTxt}` + (parts > 1 ? `_bagian${i + 1}` : '') + '.xlsx', { bookType: 'xlsx', bookSST: true });   // teks di sharedStrings, seperti template SELA
         }
         const ket = [dipakaiUlang ? `${dipakaiUlang} SF memakai rumah yang sudah tercatat` : '', dipilihBaru ? `${dipilihBaru} SF dipilihkan rumah ${ulang ? 'baru (pilih ulang)' : 'baru'}` : ''].filter(Boolean).join(', ');
         this._toast(`✅ File upload SELA: ${out.length} homepass (${ket})` + (parts > 1 ? ` · ${parts} file, maks. 1000 baris per file` : '') +
