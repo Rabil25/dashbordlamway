@@ -2825,6 +2825,7 @@
             <span></span>
             <div class="wz-foot-r">
               <button type="button" class="btn btn-ghost" @click="startGenerate()" :disabled="!canGenerate">↻ Regenerate</button>
+              <button type="button" class="btn btn-ghost" @click="buangDraft()" title="Hapus draf ini dari browser (tidak menyentuh plan yang sudah tersimpan di sheet)">🗑 Buang draf</button>
               <button type="button" class="btn btn-primary" @click="goStep(4)" :disabled="!draftTotal">Lanjutkan →</button>
             </div>
           </div>

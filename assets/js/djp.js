@@ -663,6 +663,13 @@ function djpPlanData() {
       await this.saveAllDraft();
       if (this.savedOk) window.scrollTo({ top: 0, behavior: 'smooth' });
     },
+    // Buang draf: hapus draf tanggal ini dari browser, kembali ke langkah 1. Plan tersimpan di sheet tidak tersentuh.
+    buangDraft() {
+      if (!confirm('Buang draf plan ini?\n\nDraf yang belum disimpan akan dihapus dari browser. Plan yang sudah tersimpan di sheet tidak ikut terhapus.')) return;
+      try { localStorage.removeItem('djp_draft_' + this.form.tgl); } catch(e) {}
+      this.draftPlan = []; this.revOdp = null; this.step = 1;
+      this._toast('🗑 Draf dibuang', 'info');
+    },
     newPlan() {
       this.savedOk = false; this.savedInfo = null;
       this.draftPlan = []; this.desaSelected = []; this.sfSelected = [];
@@ -849,12 +856,15 @@ function djpPlanData() {
       const tglSimpan = this.form.tgl;
       this._toast('⏳ Menyimpan ' + allRows.length + ' ODP ke server…', 'info');
       try {
+        var _tSimpan = Date.now();
         const r = await fetch(gasUrl, {
           method: 'POST',
           body: JSON.stringify({ type:'djp_plan_save', session_token:st, tgl:tglSimpan, rows: allRows }),
         });
         const d = await r.json();
         if (!d.ok) throw new Error(d.error || 'Server menolak simpan');
+        // catatan waktu dari Apps Script (milidetik sejak mulai): buka spreadsheet, hapus plan lama, total
+        try { console.log('[DJP simpan] browser total ' + (Date.now() - _tSimpan) + ' ms | Apps Script:', JSON.stringify(d._ms || {})); } catch(e) {}
 
         // Sukses → baru hapus draft, lalu muat ulang isi sheet yang sebenarnya
         try { localStorage.removeItem('djp_draft_' + tglSimpan); } catch(e) {}
