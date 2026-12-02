@@ -3097,6 +3097,34 @@
           <div style="font-size:11px;color:var(--text-3);margin-top:8px">Kolom yang dipakai: ODP NAME, LATITUDE, LONGITUDE, AVAI, USED, OCC 2, Telkomsel Cluster, TAHUN ODP, BULAN ODP, KABUPATEN KOTA (hanya untuk dibandingkan).</div>
           <div x-show="status" x-text="status" style="font-size:12px;margin-top:10px"></div>
         </div>
+        <div class="card" style="padding:16px;margin-bottom:14px;border-left:3px solid var(--brand)" x-data="homepassUpdateData()">
+          <div style="font-weight:700;margin-bottom:4px">Perbarui data homepass</div>
+          <div style="font-size:12px;color:var(--text-2);margin-bottom:10px">File homepass dari IT (.xlsx atau .csv). Kolom wajib: homepass, latitude, longitude, odp_name. Bila ada kolom customer_flag dan reservation_status, hanya yang Green dan Available yang dipakai. Data ini dipakai untuk memilih rumah di file upload SELA.</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input type="file" accept=".xlsx,.xls,.csv" @change="pilih($event)" style="font-size:12px">
+            <button type="button" class="btn" @click="proses()" :disabled="!adaFile || busy"><span x-show="!busy">🔍 Periksa file</span><span x-show="busy">Memproses…</span></button>
+          </div>
+          <div x-show="status" x-text="status" style="font-size:12px;margin-top:10px"></div>
+          <template x-if="hasil">
+            <div style="font-size:13px;line-height:1.7;margin-top:12px">
+              <div><b x-text="hasil.baris.toLocaleString('id')"></b> baris dibaca dalam <span x-text="hasil.detik"></span> detik.</div>
+              <div>✅ <b x-text="hasil.terpakai.toLocaleString('id')"></b> homepass terpakai (ODP-nya ada di data ODP cluster aktif).</div>
+              <div>⚠️ Tidak terpakai: <span x-text="hasil.na.toLocaleString('id')"></span> homepass ber-ODP "N/A", <span x-text="hasil.kosong.toLocaleString('id')"></span> tanpa nama ODP, <span x-text="hasil.tdkHp.toLocaleString('id') + ' homepass dari ' + hasil.tdkOdp + ' ODP yang tidak dikenal'"></span><span x-show="hasil.bukanGreen" x-text="', ' + hasil.bukanGreen.toLocaleString('id') + ' bukan Green/Available'"></span>.</div>
+              <div x-show="hasil.padan.length" style="font-size:12px;color:var(--text-2)">Nama ODP yang dipasangkan otomatis: <span x-text="hasil.padan.join(', ')"></span></div>
+              <table class="sfp-tbl" style="font-size:12px;margin-top:8px;max-width:640px">
+                <thead><tr><th>Cluster</th><th style="text-align:right">Homepass sekarang</th><th style="text-align:right">Homepass baru</th><th style="text-align:right">ODP baru</th><th style="text-align:right">ODP hilang</th></tr></thead>
+                <tbody><template x-for="b in hasil.banding" :key="b[0]"><tr>
+                  <td x-text="namaCl(b[0])"></td><td style="text-align:right" x-text="b[1].lamaHp.toLocaleString('id')"></td><td style="text-align:right;font-weight:700" x-text="b[1].baruHp.toLocaleString('id')"></td>
+                  <td style="text-align:right" x-text="b[1].odpBaru.toLocaleString('id')"></td><td style="text-align:right" x-text="b[1].odpHilang.toLocaleString('id')"></td></tr></template></tbody>
+              </table>
+              <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">
+                <button type="button" class="btn" @click="pasangKeDashboard()" :disabled="pasang.startsWith('⏳')" style="font-weight:700">🚀 Pasang ke dashboard</button>
+                <button type="button" class="btn" @click="unduhTdk()">⬇ Unduh daftar ODP tidak dikenal (Excel)</button>
+              </div>
+              <div x-show="pasang" x-text="pasang" style="font-size:12px;margin-top:10px"></div>
+            </div>
+          </template>
+        </div>
         <template x-if="hasil">
           <div>
             <div class="card" style="padding:16px;margin-bottom:14px">
@@ -3230,5 +3258,6 @@
 <script src="assets/js/report_ado.js"></script>
 <script src="assets/js/wilayah.js"></script>
 <script src="assets/js/konversi_odp.js"></script>
+<script src="assets/js/homepass_update.js"></script>
 </body>
 </html>
