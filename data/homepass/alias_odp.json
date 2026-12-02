@@ -1,0 +1,16 @@
+{
+ "keterangan": "Padanan nama ODP di file homepass IT ke nama ODP di data ODP dashboard. Selain daftar ini, beda format nomor (nol di depan, garis miring) dicocokkan otomatis bila jarak paling jauh 100 meter.",
+ "alias": {
+  "ODP-LIW-FB/010": "ODP-LIWA-FB/010",
+  "ODP-KOT-FB/123": "ODP-KOT-FB/123FB/D01/123.01"
+ },
+ "terpakai": {
+  "ODP-BKM-FH/002": "ODP-BKM-FH/02",
+  "ODP-BDU-FC/011": "ODP-BDU-FC011",
+  "ODP-BKM-FC/004": "ODP-BKM-FC/04",
+  "ODP-KOT-FB/123": "ODP-KOT-FB/123FB/D01/123.01",
+  "ODP-KBI-FB/030": "ODP-KBI-FB/30",
+  "ODP-BKM-FB/031": "ODP-BKM-FB/31",
+  "ODP-LIW-FB/010": "ODP-LIWA-FB/010"
+ }
+}
