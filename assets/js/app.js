@@ -90,6 +90,7 @@ function app() {
 
     // Penetrasi ODP state
     penetrasiData: [],
+    matriksMap: {},
     arpuMap: {},          // KEC|DESA → { arpu, n } (rata-rata price_package semua order)
     penetrasiLoading: false,
     penetrasiError: '',
@@ -1220,7 +1221,8 @@ function app() {
         const gasBase = this.cfg.gasUrl || DEFAULT_GAS_URL;
         const bulan   = this.cfg.bulan || '';
         // Fetch odp.json + GAS deepdive_odp (PS per desa) secara paralel
-        this.loadArpu();
+        // ARPU + data matriks ditunggu dulu supaya kategori desa tidak sempat dihitung dengan rumus/data setengah jadi
+        await Promise.all([this.loadArpu(), this.loadMatriks()]);
         const [odpRes, gasRes] = await Promise.all([
           fetchOdpJson(),
           fetch(`${gasBase}?session_token=${encodeURIComponent(this.sessionToken)}&type=deepdive_odp&periode=${encodeURIComponent(bulan)}&bulan=${periodMonth(bulan)}`)
@@ -1277,6 +1279,16 @@ function app() {
         .catch(() => { this._arpuP = null; });
       return this._arpuP;
     },
+    // Data matriks desa: Input Order & Put In Service per desa, 3 bulan penuh sebelum periode
+    async loadMatriks() {
+      const per = this.cfg.bulan || '';
+      if (this._mxP && this._mxPer === per) return this._mxP;
+      this._mxPer = per;
+      this._mxP = fetch('/api/data?type=matriks_desa&periode=' + encodeURIComponent(per), { headers: { Authorization: 'Bearer ' + this.sessionToken } })
+        .then(r => r.json()).then(d => { if (d && d.ok) { this.matriksMap = d.data || {}; this.matriksBulan = d.months || []; } else this._mxP = null; })
+        .catch(() => { this._mxP = null; });
+      return this._mxP;
+    },
     arpuOf(kec, desa) { const N = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return this.arpuMap[N(kec) + '|' + N(desa)] || null; },
     fmtArpu(a) { return a ? 'Rp ' + Math.round(a.arpu / 1000) + 'rb' : '—'; },
     exportPrioritasCsv() {
@@ -1316,8 +1328,7 @@ function app() {
         const kab  = (o.kab  ||'').trim().toUpperCase();
         const kec  = (o.kec  ||'').trim();
         const desa = (o.desa ||'').trim();
-        if (!clusterKabs.includes(kab)) return;
-        if (kabF && kab !== kabF) return;
+        if (!clusterKabs.includes(kab)) return;   // kategori dihitung untuk seluruh cluster; filter kab di akhir
         const key = kab + '||' + kec + '||' + desa;
         if (!map[key]) map[key] = { kab, kec, desa, totalAvail:0, totalUsed:0, lats:[], lngs:[], odps:[] };
         map[key].totalAvail += (o.avai||0);
@@ -1350,15 +1361,31 @@ function app() {
         return { ...d, lat, lng, nearestOffice, nearestDist, occ_rate, psAktif, sales_rate, odpCount: d.odps.length };
       });
 
-      // ── Skor Potensi (murni nilai bisnis, bebas dari jarak) ─────────────
-      // Opportunity = √avail × (1 - occ_rate) × (1 - sales_rate)
-      //   • √avail   : diminishing returns
-      //   • (1-occ)  : port makin kosong makin potensial
-      //   • (1-sales): area belum digarap makin tinggi prioritas
-      // ───────────────────────────────────────────────────────────────────
-      desas.forEach(d => {
-        d._opp = Math.sqrt(d.totalAvail) * (1 - d.occ_rate) * (1 - d.sales_rate);
-      });
+      // ── Skor Potensi ───────────────────────────────────────────────────
+      // Versi 2 (Des 2026), bila data matriks (3 bulan penuh sebelum periode) tersedia:
+      //   ruang tumbuh = √avail × (1 - occ) × (1 - PS 3 bulan / total port)
+      //   permintaan   = √(Input Order 3 bulan)
+      //   skor = (½·ruang/maks + ½·permintaan/maks) × faktor ARPU (ARPU desa / median cluster, dibatasi 0,8–1,2; min. 5 order)
+      // Tanpa data matriks → rumus lama: √avail × (1 - occ) × (1 - PS bulan berjalan / total port)
+      const NK = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      const MX = this.matriksMap || {}, pakaiV2 = Object.keys(MX).length > 0;
+      if (pakaiV2) {
+        const arpuL = desas.map(d => this.arpuOf(d.kec, d.desa)).filter(a => a && a.n >= 5).map(a => a.arpu).sort((a, b) => a - b);
+        const medArpu = arpuL.length ? arpuL[Math.floor(arpuL.length / 2)] : 0;
+        desas.forEach(d => {
+          const m = MX[NK(d.kec) + '|' + NK(d.desa)] || { io: 0, ps: 0 };
+          const total = d.totalAvail + d.totalUsed;
+          d.ps3 = m.ps; d.io3 = m.io;
+          d._sup = Math.sqrt(d.totalAvail) * (1 - d.occ_rate) * (1 - (total > 0 ? Math.min(m.ps / total, 1) : 0));
+          d._dem = Math.sqrt(m.io);
+          const a = this.arpuOf(d.kec, d.desa);
+          d._val = (a && a.n >= 5 && medArpu) ? Math.min(1.2, Math.max(0.8, a.arpu / medArpu)) : 1;
+        });
+        const mS = Math.max(...desas.map(d => d._sup), 1e-9), mD = Math.max(...desas.map(d => d._dem), 1e-9);
+        desas.forEach(d => { d._opp = (0.5 * d._sup / mS + 0.5 * d._dem / mD) * d._val; });
+      } else {
+        desas.forEach(d => { d._opp = Math.sqrt(d.totalAvail) * (1 - d.occ_rate) * (1 - d.sales_rate); });
+      }
       const maxOpp = Math.max(...desas.map(d => d._opp), 1e-9);
       desas.forEach(d => { d.skorPotensi = Math.round(d._opp / maxOpp * 100); });
 
@@ -1387,7 +1414,7 @@ function app() {
                      :                   'skip';
         return { ...d, kat, katLabel: KUADRAN[kat].label, katColor: KUADRAN[kat].color, katOrder: KUADRAN[kat].order };
       })
-      .filter(d => !katF || d.kat === katF)
+      .filter(d => (!kabF || d.kab === kabF) && (!katF || d.kat === katF))
       .sort((a,b) => a.katOrder - b.katOrder || b.skorPotensi - a.skorPotensi);
     },
 

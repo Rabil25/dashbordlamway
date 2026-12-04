@@ -7,7 +7,7 @@
 //  Auth masih diteruskan ke GAS_AUTH_URL.
 // ================================================================
 
-const { getAllData, getRawSheetCached, getListBulan, normPeriod, getArpuDesa } = require('../lib/sheets');
+const { getAllData, getRawSheetCached, getListBulan, normPeriod, getArpuDesa, getMatriksDesa } = require('../lib/sheets');
 const { verifySession } = require('../lib/session');
 const { getPlanMonth, getRealMonth, getHpHist, getPlanHist, getPlanTgl, getDaily, getOdpList } = require('../lib/plan');
 
@@ -60,6 +60,9 @@ module.exports = async function handler(req, res) {
         break;
       case 'djp_plan':
         data = await getPlanMonth(normPeriod(bulan));
+        break;
+      case 'matriks_desa':
+        data = await getMatriksDesa(req.query.periode || '');
         break;
       case 'arpu_desa':
         data = await getArpuDesa();
