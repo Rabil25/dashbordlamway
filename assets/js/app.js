@@ -49,6 +49,7 @@ function app() {
     mapLayer: 'osm',  // 'osm' | 'satellite'
     petaFilterSTO: [],     // [] = semua STO, array untuk multi-select
     petaFilterProduk: '',
+    petaCariId: '', petaCariMsg: '',
     petaFilterSF: '',      // '' = semua SF (filter titik order di peta)  // '' = semua produk
     showODP: false,        // toggle ODP markers, default off
     _odpData: null,        // cache ODP JSON
@@ -2039,6 +2040,34 @@ function app() {
       if (Math.abs(el.offsetHeight - h) > 4) { el.style.height = h + 'px'; if (this._leafletMap) this._leafletMap.invalidateSize(); }
     },
 
+    // ── Cari satu order (ID Order lengkap) di Peta Wilayah ──
+    // Mencari di semua order yang termuat (bulan ini + bulan lalu), tidak terpengaruh filter peta.
+    cariOrderPeta() {
+      const q = (this.petaCariId || '').trim().toUpperCase();
+      this.petaCariMsg = '';
+      if (!q) return;
+      const r = (this.allRows || []).find(x => (x[C.ID_ORDER] || '').toString().trim().toUpperCase() === q);
+      if (!r) { this.petaCariMsg = 'ID Order tidak ditemukan di data bulan ini dan bulan lalu.'; return; }
+      const pr = (r[C.KOORDINAT] || '').toString().split(',');
+      const lat = parseFloat(pr[0]), lng = parseFloat(pr[1]);
+      if (pr.length !== 2 || !lat || !lng) { this.petaCariMsg = 'Order ditemukan, tapi tidak punya koordinat.'; return; }
+      const map = this._leafletMap; if (!map || !window.L) { this.petaCariMsg = 'Peta belum siap, coba lagi.'; return; }
+      if (this._cariLayer) { this._cariLayer.remove(); this._cariLayer = null; }
+      const valPS = (r[C.VAL_PS] || '').toString().trim(), kendala = (r[C.KENDALA_CAT] || '').toString().trim();
+      const status = valPS ? 'PS' : (kendala ? 'Kendala: ' + kendala : 'Belum PS');
+      const g = L.layerGroup().addTo(map); this._cariLayer = g;
+      L.circleMarker([lat, lng], { radius: 22, color: '#D3352D', weight: 3, fill: false, className: 'peta-cari-ring' }).addTo(g);
+      const pin = L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#D3352D', fillOpacity: 1 }).addTo(g);
+      pin.bindPopup(`<div style="font-size:12px;line-height:1.7"><b>${esc(r[C.ID_ORDER] || '')}</b><br>SF: <b>${esc(r[C.NAMA_SF] || '-')}</b><br>Status: <b>${esc(status)}</b><br>Tanggal Input Order: ${esc((r[C.TGL_IO] || '') + ' ' + (r[C.BLN_IO] || ''))}<br><small>${lat.toFixed(5)}, ${lng.toFixed(5)}</small></div>`);
+      map.flyTo([lat, lng], 17, { duration: 0.8 });
+      setTimeout(() => pin.openPopup(), 850);
+      const blnIO = (r[C.BLN_IO] || '').toString();
+      this.petaCariMsg = 'Ditemukan' + (blnIO && blnIO !== this.cfg.bulan ? ' (Input Order bulan ' + blnIO + ', di luar periode yang dibuka)' : '') + '.';
+    },
+    hapusCariPeta() {
+      this.petaCariId = ''; this.petaCariMsg = '';
+      if (this._cariLayer) { this._cariLayer.remove(); this._cariLayer = null; }
+    },
     renderPeta() {
       // Use Leaflet.js + OpenStreetMap
       const rows = this.koordinatRows;
@@ -2054,6 +2083,7 @@ function app() {
         this._leafletMarkerLayer = null;
         this._odpLayer = null;  // reset karena map dihancurkan
         this._odpCanvas = null; // canvas renderer juga ikut map lama
+        this._cariLayer = null; // penanda Cari ID Order ikut map lama
       }
 
       // Default center: Lampung Barat region

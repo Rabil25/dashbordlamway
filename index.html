@@ -1223,6 +1223,15 @@
           </div>
         </div>
 
+        <!-- Cari ID Order -->
+        <div class="peta-tools" style="align-items:center;gap:8px;flex-wrap:wrap">
+          <label for="peta-cari-id" style="font-size:12px;font-weight:600;color:var(--text-2)">Cari ID Order:</label>
+          <input id="peta-cari-id" type="search" x-model="petaCariId" @keydown.enter.prevent="cariOrderPeta()" placeholder="Ketik ID Order lengkap lalu Enter" style="font-size:12px;padding:6px 10px;border-radius:8px;border:1.5px solid var(--border);background:var(--card-bg);color:var(--text-1);min-width:280px">
+          <button type="button" class="btn" @click="cariOrderPeta()" style="font-size:12px;padding:5px 12px">Cari</button>
+          <button type="button" class="btn btn-ghost" x-show="petaCariId || petaCariMsg" @click="hapusCariPeta()" aria-label="Hapus pencarian" style="font-size:12px;padding:5px 10px">×</button>
+          <span x-show="petaCariMsg" x-text="petaCariMsg" style="font-size:12px;color:var(--text-2)"></span>
+        </div>
+
         <!-- Filter checkbox Belum PS / Kendala / PS -->
         <div class="peta-tools peta-tools2">
           <span style="font-size:12px;font-weight:600;color:var(--text-2)">Tampilkan:</span>
