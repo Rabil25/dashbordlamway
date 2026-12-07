@@ -79,6 +79,9 @@ module.exports = async function handler(req, res) {
       case 'djp_plan_tgl':
         data = await getPlanTgl(req.query.tgl || '', !!req.query.segar);
         break;
+      case 'djp_sela_status':
+        data = await require('../lib/plan').getSelaStatus(req.query.tgl || '');
+        break;
       case 'djp_hp_hist':
         if (req.query.segar) require('../lib/plan').resetHpHist();
         data = await getHpHist(req.query.tgl || '');

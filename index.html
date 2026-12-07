@@ -2931,7 +2931,7 @@
                   <div><b x-text="sf.nama_sf"></b><small class="mono" x-text="sf.username_sf"></small></div>
                   <span class="wz-sf-n" x-text="sf.odps.length+' ODP'"></span>
                   <span class="wz-sf-n" x-show="realSF(sf.username_sf)" title="Angka 'Dikunjungi' dari Laporan Kunjungan DJP Harian Web Telkomsel" x-text="'✅ Telkomsel: dikunjungi '+realSF(sf.username_sf)"></span>
-                  <button type="button" class="btn btn-xs" :class="isSelaOk(sf.username_sf) ? 'btn-primary' : 'btn-ghost'" @click="toggleSelaOk(sf.username_sf)" :title="isSelaOk(sf.username_sf) ? 'Klik untuk membuka kunci (misalnya penugasan di SELA sudah dihapus)' : 'Tandai SF ini sudah berhasil diupload di SELA, supaya rumahnya tidak ikut diganti'" x-text="isSelaOk(sf.username_sf) ? '✅ Berhasil di SELA' : 'Tandai berhasil di SELA'"></button>
+                  <button type="button" class="btn btn-xs" :class="isSelaOk(sf.username_sf) ? 'btn-primary' : 'btn-ghost'" @click="toggleSelaOk(sf.username_sf)" :disabled="!!selaOkBusy" :title="selaOkTitle(sf.username_sf)" x-text="selaOkBusy === sf.username_sf ? 'Menyimpan tanda…' : (isSelaOk(sf.username_sf) ? '✅ Berhasil di SELA' : 'Tandai berhasil di SELA')"></button>
                   <button type="button" class="btn btn-xs btn-danger" @click="deletePlanSF(sf.username_sf)" :disabled="!!menghapus" x-text="menghapus === sf.username_sf ? 'Menghapus… (bisa 1 menit)' : 'Hapus'"></button>
                 </div>
                 <table class="wz-table">

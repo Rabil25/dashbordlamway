@@ -103,6 +103,7 @@ function handleDJP(type, params) {
     case 'djp_plan_history':      return djpPlanHistory(params);
     case 'djp_hp_plan_save':      return djpHpSave_(params, 'plan');
     case 'djp_hp_real_save':      return djpHpSave_(params, 'real');
+    case 'djp_sela_ok':           return djpSelaOk_(params);
     default:
       return { ok:false, error:'DJP type tidak dikenal: ' + type };
   }
@@ -362,6 +363,8 @@ function djpPlanDelete(params) {
     const deleted = djpDeletePlanRows_(ws, keySet);
     // homepass yang dipilih untuk plan ini ikut dihapus (rumahnya bebas dipilih lagi)
     try { const wh = ss.getSheetByName('DJP_Plan_Homepass'); if (wh) djpHpDeleteKeys_(wh, keySet); } catch(e) {}
+    // tanda "berhasil di SELA" untuk plan ini ikut dihapus
+    try { const wsok = ss.getSheetByName('DJP_Sela_Status'); if (wsok) djpHpDeleteKeys_(wsok, keySet); } catch(e) {}
 
     // Invalidate cache
     try { CacheService.getScriptCache().remove('djp_plan_' + tgl); } catch(e) {}
@@ -1090,4 +1093,40 @@ function djpHpSave_(params, jenis) {
     }
   } finally { lock.releaseLock(); }
   return { ok:true, saved: out.length };
+}
+
+// ================================================================
+//  djp_sela_ok – tanda "berhasil di SELA" per tanggal + SF (dipakai semua perangkat)
+//  params.tgl, params.sf, params.ok (true = tandai, false = buka kunci)
+//  Sheet DJP_Sela_Status: TGL | SF_CODE | OLEH | WAKTU
+// ================================================================
+function djpSelaOk_(params) {
+  const auth = verifyToken(params.session_token || '');
+  if (!auth.ok) return auth;
+  const tgl = djpNormTgl(params.tgl), sf = String(params.sf || '').trim();
+  const ok = params.ok === true || params.ok === 'true' || params.ok === 1 || params.ok === '1';
+  if (!tgl || !sf) return { ok:false, error:'tgl dan sf wajib.' };
+  const lock = LockService.getScriptLock();
+  try { lock.waitLock(30000); } catch (e) { return { ok:false, error:'Server sedang memproses simpan lain. Coba lagi sebentar.' }; }
+  try {
+    const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
+    let ws = ss.getSheetByName('DJP_Sela_Status');
+    if (!ws) {
+      ws = ss.insertSheet('DJP_Sela_Status');
+      ws.getRange(1, 1, 1, 4).setValues([['TGL', 'SF_CODE', 'OLEH', 'WAKTU']]).setFontWeight('bold');
+      ws.setFrozenRows(1);
+      ws.getRange('A:B').setNumberFormat('@');
+    }
+    const key = {}; key[tgl + '|' + sf] = true;
+    djpHpDeleteKeys_(ws, key);
+    if (ok) {
+      const now = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm:ss');
+      const row = ws.getLastRow() + 1;
+      ws.getRange(row, 1, 1, 2).setNumberFormat('@');
+      ws.getRange(row, 1, 1, 4).setValues([[tgl, sf, auth.user.username, now]]);
+    }
+    return { ok:true, tgl, sf, berhasil: ok };
+  } catch (e) {
+    return { ok:false, error:'djpSelaOk: ' + e.message };
+  } finally { lock.releaseLock(); }
 }
