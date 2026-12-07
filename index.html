@@ -2808,7 +2808,7 @@
                   <template x-for="(o, j) in (revSfObj?.odps||[])" :key="j+'|'+o.odp">
                     <tr :class="{on: revOdp && revOdp.odp===o.odp}" @click="pickOdp(o)">
                       <td class="num" x-text="j+1"></td>
-                      <td><b x-text="o.odp"></b><small x-text="o.desa"></small></td>
+                      <td><b x-text="o.odp"></b><small x-text="o.desa"></small><small x-show="_sela && !_selaOf(o)" style="color:#b45309;font-weight:600">Belum ada di SELA, tugaskan manual</small></td>
                       <td class="num" x-text="o.avai||0"></td>
                       <td><span x-show="planHistory[o.odp]" x-text="(planHistory[o.odp]||'').slice(5)"></span><span class="wz-new" x-show="!planHistory[o.odp]">BARU</span></td>
                       <td><button type="button" class="wz-x" @click.stop="removeOdpReview(j)" :aria-label="'Buang '+o.odp">✕</button></td>
