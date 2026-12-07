@@ -44,7 +44,7 @@ function djpPlanData() {
     // ── Setup state ──
     _odpAll: [],
     _sela: null,        // ODP yang ada homepass di SELA: { KODE: {hp, p, v} } (data/sela_odp.json)
-    selaInfo: '',
+    selaInfo: 'Pilihan ODP: port tersedia minimal 1, lalu rotasi kunjungan',
     hpExporting: false,
     hpStatus:    '',     // teks proses file SELA (langkah yang sedang berjalan)
     ulangOpen:   false,  // pop-up pilih ulang rumah
@@ -95,7 +95,7 @@ function djpPlanData() {
       // Kategori desa (rumus menu Prioritas) dimuat di latar belakang — daftar desa tidak menunggu
       try { if (!this.prioritasOdpRaw.length && !this.prioritasLoading) this.loadPrioritas(); } catch(e) {}
       try {
-        await Promise.all([this._loadODP(), this._loadSF(), this._loadSela()]);
+        await Promise.all([this._loadODP(), this._loadSF()]);
         // Restore draft dari localStorage kalau masih ada (misal: tab di-reload)
         try {
           const savedDraft = localStorage.getItem('djp_draft_' + this.form.tgl);
@@ -159,10 +159,8 @@ function djpPlanData() {
       } catch (e) { this._sela = null; this.selaInfo = 'Daftar ODP SELA belum dipasang — pilihan ODP memakai port tersedia'; }
     },
     _odpOk(o) {
-      // semua ODP wajib punya port tersedia minimal 1; yang tercatat di SELA juga wajib punya homepass
-      if (!((+o.avai || 0) >= 1)) return false;
-      if (this._sela) { const x = this._sela[djpN(o.odp)]; if (x) return x.hp > 0; }
-      return true;
+      // dasar pemilihan: data ODP saja — port tersedia minimal 1 (daftar/prioritas SELA tidak dipakai)
+      return (+o.avai || 0) >= 1;
     },
     _selaOf(o) { return (this._sela && this._sela[djpN(o.odp)]) || null; },
 
@@ -567,14 +565,6 @@ function djpPlanData() {
           if (!ha && hb) return -1;
           if (ha && !hb) return 1;
           if (ha !== hb) return ha < hb ? -1 : 1;  // oldest first
-          // urutan SELA: prioritas P1 dulu, lalu homepass terbanyak; tanpa data SELA → port avai terbanyak
-          const sa = this._selaOf(a), sb = this._selaOf(b);
-          if (!!sa !== !!sb) return sa ? -1 : 1; // yang sudah ada di SELA didahulukan
-          if (sa && sb) {
-            const pa = parseInt(String(sa.p || 'P9').replace(/\D/g, '')) || 9, pb = parseInt(String(sb.p || 'P9').replace(/\D/g, '')) || 9;
-            if (pa !== pb) return pa - pb;
-            if ((sb.hp||0) !== (sa.hp||0)) return (sb.hp||0) - (sa.hp||0);
-          }
           if ((b.avai||0) !== (a.avai||0)) return (b.avai||0) - (a.avai||0);
           return (b.kapasitas||0) - (a.kapasitas||0);
         });
