@@ -790,7 +790,7 @@ function djpPlanData() {
         const [y, m, d] = String(tgl).split('-'), tglTxt = `${d}-${m}-${y}`;
         const hari = t => Math.round((new Date(tgl + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5);
         const bySf = {}; rows.forEach(r => (bySf[r.sf] = bySf[r.sf] || []).push(r));
-        const out = [], kurang = [], pakai = new Set(), catat = [];
+        const out = [], kurang = [], cadangan = [], pakai = new Set(), catat = [];
         let dipakaiUlang = 0, dipilihBaru = 0;
         // rumah yang sudah tercatat untuk SF lain di tanggal ini tidak boleh dipakai lagi
         const milikLain = sf => { const s = new Set(); Object.entries(recTgl).forEach(([k, L]) => { if (k !== sf) L.forEach(x => s.add(x[1])); }); return s; };
@@ -803,23 +803,31 @@ function djpPlanData() {
           }
           dipilihBaru++;
           const lain = milikLain(sf), punyaSendiri = new Set(rec.map(x => x[1]));
-          // aturan: dikunjungi < 15 hari → tidak; diplan 0–7 hari sebelumnya (oleh plan lain) → tidak; pilih ulang → rumah lama SF ini dihindari
-          const boleh = id => {
-            if (lain.has(id) || pakai.has(id)) return false;
-            if (punyaSendiri.has(id)) return !ulang;
+          // tingkat rumah: -1 = tidak boleh sama sekali; 0 = normal; 1 = cadangan (diplan 0–7 hari, belum dikunjungi);
+          // 2 = cadangan terakhir (dikunjungi < 15 hari). Cadangan hanya dipakai bila rumah normal kurang dari 5.
+          // Tidak pernah: rumah SF lain di tanggal yang sama; pilih ulang → rumah lama SF ini.
+          const tingkat = id => {
+            if (lain.has(id) || pakai.has(id)) return -1;
+            if (punyaSendiri.has(id)) return ulang ? -1 : 0;
             const v = vis[id], p = pln[id];
-            if (v && hari(v) >= 0 && hari(v) < 15) return false;
-            if (p && hari(p) >= 0 && hari(p) <= 7 && !(v && v >= p)) return false;
-            return true;
+            if (v && hari(v) >= 0 && hari(v) < 15) return 2;
+            if (p && hari(p) >= 0 && hari(p) <= 7 && !(v && v >= p)) return 1;
+            return 0;
           };
           list.forEach(r => {
-            const cand = (master[djpN(r.odp)] || []).filter(h => boleh(h[0]));
+            const cand = (master[djpN(r.odp)] || []).map(h => [h, tingkat(h[0])]).filter(x => x[1] >= 0);
             let cy = r.lat, cx = r.lng;   // titik ODP; bila kosong pakai titik tengah rumah-rumahnya
-            if (!cy || !cx) { cy = cand.reduce((s2, h) => s2 + h[1], 0) / (cand.length || 1); cx = cand.reduce((s2, h) => s2 + h[2], 0) / (cand.length || 1); }
+            if (!cy || !cx) { cy = cand.reduce((s2, x) => s2 + x[0][1], 0) / (cand.length || 1); cx = cand.reduce((s2, x) => s2 + x[0][2], 0) / (cand.length || 1); }
             const dist = h => (h[1] - cy) ** 2 + (h[2] - cx) ** 2;
-            // prioritas: belum pernah dikunjungi → kunjungan terlama → terdekat dari ODP
-            cand.sort((a, b) => { const va = vis[a[0]] || '', vb = vis[b[0]] || ''; if (!va !== !vb) return va ? 1 : -1; if (va !== vb) return va < vb ? -1 : 1; return dist(a) - dist(b); });
-            const pick = cand.slice(0, DJP_HP_PER_ODP);
+            // urutan: tingkat 0 → 1 → 2; tingkat 0: belum pernah dikunjungi → kunjungan terlama → terdekat;
+            // tingkat 1: diplan paling lama dulu; tingkat 2: kunjungan paling lama dulu
+            cand.sort(([a, ta], [b, tb]) => {
+              if (ta !== tb) return ta - tb;
+              if (ta === 1) { const pa = pln[a[0]] || '', pb = pln[b[0]] || ''; if (pa !== pb) return pa < pb ? -1 : 1; return dist(a) - dist(b); }
+              const va = vis[a[0]] || '', vb = vis[b[0]] || ''; if (!va !== !vb) return va ? 1 : -1; if (va !== vb) return va < vb ? -1 : 1; return dist(a) - dist(b);
+            });
+            const ambil = cand.slice(0, DJP_HP_PER_ODP), pick = ambil.map(x => x[0]);
+            if (ambil.some(x => x[1] > 0)) cadangan.push(r.odp);
             if (pick.length < DJP_HP_PER_ODP) kurang.push(`${r.odp} (${pick.length})`);
             pick.forEach(h => { pakai.add(h[0]); out.push([sf, String(h[0]), tglTxt]); catat.push({ tgl, sf, odp: r.odp, hp: String(h[0]) }); });
           });
@@ -843,6 +851,7 @@ function djpPlanData() {
         }
         const ket = [dipakaiUlang ? `${dipakaiUlang} SF memakai rumah yang sudah tercatat` : '', dipilihBaru ? `${dipilihBaru} SF dipilihkan rumah ${ulang ? 'baru (pilih ulang)' : 'baru'}` : ''].filter(Boolean).join(', ');
         this._toast(`✅ File upload SELA: ${out.length} homepass (${ket})` + (parts > 1 ? ` · ${parts} file, maks. 1000 baris per file` : '') +
+          (cadangan.length ? ` · ${cadangan.length} ODP memakai rumah cadangan (baru diplan atau baru dikunjungi, dipilih yang paling lama) karena rumahnya kurang` : '') +
           (kurang.length ? ` · ${kurang.length} ODP kurang dari ${DJP_HP_PER_ODP} homepass: ${kurang.slice(0, 3).join(', ')}${kurang.length > 3 ? '…' : ''}` : ''), kurang.length ? 'error' : 'success', 9000);
       } catch (e) { this._toast('❌ ' + e.message, 'error', 7000); }
       this.hpExporting = false; this.hpStatus = '';
