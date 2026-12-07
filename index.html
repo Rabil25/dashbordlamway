@@ -2894,7 +2894,7 @@
             <button type="button" class="btn btn-ghost" @click="goStep(3)" :disabled="saving">← Kembali</button>
             <span></span>
             <button type="button" class="btn btn-primary" @click="publish()" :disabled="saving || !draftTotal">
-              <span x-text="saving ? 'Menyimpan…' : '📤 Simpan & Publish'"></span>
+              <span x-text="saving ? 'Menyimpan… bisa 1–4 menit' : '📤 Simpan & Publish'"></span>
             </button>
           </div>
         </section>
@@ -2908,20 +2908,31 @@
               <input type="date" class="select" x-model="viewTgl" @change="loadPlan(true)" aria-label="Tanggal plan">
               <button type="button" class="btn btn-ghost btn-sm" @click="loadPlan(true)" :disabled="planLoading" x-text="planLoading ? 'Memuat…' : '↻ Muat'"></button>
               <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="unduhUploadSela(planData, viewTgl)" :disabled="hpExporting" title="File SF Code / Homepass ID / Tanggal untuk Upload Bulk Journey Plan di SELA" x-text="hpExporting ? 'Menyiapkan…' : '⬇ File upload SELA'"></button>
-              <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="unduhUploadSela(planData, viewTgl, true)" :disabled="hpExporting" title="Ganti rumah yang sudah tercatat untuk tanggal ini dengan rumah lain">↺ Pilih ulang rumah</button>
+              <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="unduhUploadSela(planData, viewTgl, true)" :disabled="hpExporting" title="Ganti rumah semua SF di tanggal ini, kecuali SF yang sudah ditandai berhasil di SELA">↺ Pilih ulang rumah</button>
             </div>
           </div>
+          <div class="wz-sela-bar" x-show="!planLoading && planData.length" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;margin:0 0 8px;border:1px dashed var(--border,#c9b48a);border-radius:8px;font-size:13px">
+            <b>Sales Force terpilih:</b> <span x-text="selaPilih.length + ' dari ' + planBySF.length"></span>
+            <button type="button" class="btn btn-ghost btn-xs" @click="pilihBelumBerhasil()" title="Centang semua SF yang belum ditandai berhasil di SELA">Pilih yang belum berhasil</button>
+            <button type="button" class="btn btn-ghost btn-xs" x-show="selaPilih.length" @click="selaPilih = []">Kosongkan</button>
+            <span style="flex:1"></span>
+            <button type="button" class="btn btn-ghost btn-sm" @click="unduhUploadSela(planData, viewTgl, false, selaPilih)" :disabled="hpExporting || !selaPilih.length" title="File hanya berisi SF yang dicentang, dengan rumah yang sama seperti sebelumnya">⬇ File SF terpilih</button>
+            <button type="button" class="btn btn-ghost btn-sm" @click="unduhUploadSela(planData, viewTgl, true, selaPilih)" :disabled="hpExporting || !selaPilih.length" title="Ganti rumah hanya untuk SF yang dicentang">↺ Pilih ulang SF terpilih</button>
+          </div>
+          <div x-show="hpExporting && hpStatus" class="wz-list-empty" style="padding:8px 12px" x-text="'⏳ ' + hpStatus"></div>
           <div x-show="planLoading" class="wz-list-empty">Memuat plan…</div>
           <div x-show="!planLoading && !planData.length" class="wz-list-empty">Belum ada plan tersimpan pada tanggal ini.</div>
           <div class="wz-saved" x-show="!planLoading && planData.length">
             <template x-for="(sf, i) in planBySF" :key="sf.username_sf">
               <div class="wz-saved-sf">
                 <div class="wz-saved-h">
+                  <input type="checkbox" :checked="selaPilih.includes(sf.username_sf)" @change="togglePilihSela(sf.username_sf)" :disabled="isSelaOk(sf.username_sf)" :title="isSelaOk(sf.username_sf) ? 'Sudah berhasil di SELA (dikunci)' : 'Pilih SF ini untuk file atau pilih ulang'" aria-label="Pilih Sales Force">
                   <span class="wz-avatar" x-text="(sf.nama_sf||'?').slice(0,1)"></span>
                   <div><b x-text="sf.nama_sf"></b><small class="mono" x-text="sf.username_sf"></small></div>
                   <span class="wz-sf-n" x-text="sf.odps.length+' ODP'"></span>
                   <span class="wz-sf-n" x-show="realSF(sf.username_sf)" title="Angka 'Dikunjungi' dari Laporan Kunjungan DJP Harian Web Telkomsel" x-text="'✅ Telkomsel: dikunjungi '+realSF(sf.username_sf)"></span>
-                  <button type="button" class="btn btn-xs btn-danger" @click="deletePlanSF(sf.username_sf)">Hapus</button>
+                  <button type="button" class="btn btn-xs" :class="isSelaOk(sf.username_sf) ? 'btn-primary' : 'btn-ghost'" @click="toggleSelaOk(sf.username_sf)" :title="isSelaOk(sf.username_sf) ? 'Klik untuk membuka kunci (misalnya penugasan di SELA sudah dihapus)' : 'Tandai SF ini sudah berhasil diupload di SELA, supaya rumahnya tidak ikut diganti'" x-text="isSelaOk(sf.username_sf) ? '✅ Berhasil di SELA' : 'Tandai berhasil di SELA'"></button>
+                  <button type="button" class="btn btn-xs btn-danger" @click="deletePlanSF(sf.username_sf)" :disabled="!!menghapus" x-text="menghapus === sf.username_sf ? 'Menghapus… (bisa 1 menit)' : 'Hapus'"></button>
                 </div>
                 <table class="wz-table">
                   <thead><tr><th>No</th><th>Kode ODP</th><th>Kec · Desa</th><th class="num">Avai</th></tr></thead>
