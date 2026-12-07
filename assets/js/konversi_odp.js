@@ -199,6 +199,16 @@ function konversiOdpData() {
       const blob = new Blob([JSON.stringify({ updated: new Date().toISOString(), total: h.out.length, data: h.out })], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'odp.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     },
+    // CSV untuk Excel (pengaturan Indonesia): pemisah titik koma, UTF-8 dengan BOM, teks dikutip
+    unduhCsv() {
+      const h = _kodpHasil; if (!h) return;
+      const q = v => { const t = v == null ? '' : String(v); return /[";\r\n]/.test(t) || /^\s|\s$/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+      const head = ['ODP', 'Latitude', 'Longitude', 'Port Tersedia', 'Port Terpakai', 'Okupansi', 'Cluster', 'Kabupaten', 'Kecamatan', 'Desa', 'Tahun ODP', 'Bulan ODP'];
+      const rows = h.out.map(o => [o.odp, o.lat, o.lng, o.avai, o.used, o.occ, o.cluster, o.kab, o.kec, o.desa, o.tahun_odp, o.bulan_odp].map(q).join(';'));
+      const blob = new Blob(['\ufeff' + [head.join(';')].concat(rows).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const t = new Date(), tgl = String(t.getDate()).padStart(2, '0') + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + t.getFullYear();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ODP_Lampung_' + tgl + '.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    },
     async unduhKmz() {
       const h = _kodpHasil; if (!h || !this.pilihCl.length) return;
       const JSZip = await this._lib('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js', 'JSZip');
