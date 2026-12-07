@@ -47,9 +47,9 @@ function djpPlanData() {
     selaInfo: '',
     hpExporting: false,
     hpStatus:    '',     // teks proses file SELA (langkah yang sedang berjalan)
-    selaPilih:   [],     // SF yang dicentang di Plan tersimpan
-    selaOkMap:   {},     // { tgl: { SF: {oleh, waktu} } } tanda "berhasil di SELA" dari spreadsheet
-    selaOkBusy:  '',     // SF yang tandanya sedang disimpan
+    ulangOpen:   false,  // pop-up pilih ulang rumah
+    ulangPilih:  [],     // SF yang dicentang di pop-up
+    ulangTempel: '',     // ID SF gagal yang ditempel dari SELA
     menghapus:   '',     // username SF yang sedang dihapus
     _clusterKabs: [],
     sfList: [],
@@ -749,55 +749,28 @@ function djpPlanData() {
     // Per ODP di plan dipilih DJP_HP_PER_ODP homepass dari master homepass (file IT):
     // rumah yang belum dipakai 30 hari terakhir didahulukan, lalu yang terdekat dari titik ODP.
     // ── Tanda "berhasil di SELA" per SF (disimpan di browser ini, per tanggal) ──
-    // Tanda disimpan di spreadsheet (tab DJP_Sela_Status), jadi sama di semua perangkat
-    async loadSelaStatus(tgl) {
-      tgl = tgl || this.viewTgl; if (!tgl) return;
-      try {
-        const d = await fetch('/api/data?type=djp_sela_status&tgl=' + encodeURIComponent(tgl), { headers: { Authorization: 'Bearer ' + (localStorage.getItem('wok_token') || '') }, cache: 'no-store' }).then(x => x.json());
-        if (d && d.ok) this.selaOkMap = { ...this.selaOkMap, [tgl]: d.data || {} };
-      } catch (e) {}
+    // ── Pop-up pilih ulang: hanya SF yang dicentang (misalnya SF yang gagal di SELA) ──
+    bukaPilihUlang() { this.ulangPilih = []; this.ulangTempel = ''; this.ulangOpen = true; },
+    toggleUlang(u) { const i = this.ulangPilih.indexOf(u); if (i >= 0) this.ulangPilih.splice(i, 1); else this.ulangPilih.push(u); },
+    // ID SF dari SELA (dipisah spasi, koma, baris baru, dll.) → centang SF yang cocok
+    get ulangTempelInfo() {
+      const tok = [...new Set(String(this.ulangTempel || '').toUpperCase().split(/[^A-Z0-9_]+/).filter(t => t.length >= 4))];
+      const ada = new Map(this.planBySF.map(s => [String(s.username_sf).toUpperCase(), s.username_sf]));
+      return { cocok: tok.filter(t => ada.has(t)).map(t => ada.get(t)), tidak: tok.filter(t => !ada.has(t)) };
     },
-    selaOkList(tgl) { return Object.keys(this.selaOkMap[tgl || this.viewTgl] || {}); },
-    isSelaOk(u) { return !!(this.selaOkMap[this.viewTgl] || {})[u]; },
-    selaOkTitle(u) {
-      const i = (this.selaOkMap[this.viewTgl] || {})[u];
-      return i ? `Ditandai berhasil oleh ${i.oleh || '-'} (${i.waktu || ''}). Klik untuk membuka kunci, misalnya setelah penugasan di SELA dihapus.` : 'Tandai Sales Force ini sudah berhasil diupload di SELA, supaya rumahnya tidak ikut diganti';
+    terapkanTempel() { const c = this.ulangTempelInfo.cocok; this.ulangPilih = [...new Set([...this.ulangPilih, ...c])]; },
+    async jalankanUlang(ganti) {
+      if (!this.ulangPilih.length) return;
+      const pilih = [...this.ulangPilih];
+      this.ulangOpen = false;
+      await this.unduhUploadSela(this.planData, this.viewTgl, ganti, pilih);
     },
-    async toggleSelaOk(u) {
-      if (this.selaOkBusy) return;
-      const tgl = this.viewTgl, jadi = !this.isSelaOk(u), lama = { ...(this.selaOkMap[tgl] || {}) };
-      const baru = { ...lama }; if (jadi) baru[u] = { oleh: 'saya', waktu: 'menyimpan…' }; else delete baru[u];
-      this.selaOkMap = { ...this.selaOkMap, [tgl]: baru };          // tampil langsung, disimpan di belakang
-      if (jadi) this.selaPilih = this.selaPilih.filter(x => x !== u);
-      this.selaOkBusy = u;
-      try {
-        const j = await fetch(this._gasUrl(), { method: 'POST', body: JSON.stringify({ type: 'djp_sela_ok', session_token: localStorage.getItem('wok_token') || '', tgl, sf: u, ok: jadi }) }).then(x => x.json());
-        if (!j.ok) throw new Error(j.error || 'Server menolak');
-        await this.loadSelaStatus(tgl);
-      } catch (e) {
-        this.selaOkMap = { ...this.selaOkMap, [tgl]: lama };
-        this._toast('❌ Tanda berhasil di SELA gagal disimpan: ' + e.message, 'error', 8000);
-      }
-      this.selaOkBusy = '';
-    },
-    togglePilihSela(u) { const i = this.selaPilih.indexOf(u); if (i >= 0) this.selaPilih.splice(i, 1); else this.selaPilih.push(u); },
-    pilihBelumBerhasil() { this.selaPilih = this.planBySF.map(s => s.username_sf).filter(u => !this.isSelaOk(u)); },
 
     // hanya = daftar SF (kosong/null = semua SF di plan)
     async unduhUploadSela(rows, tgl, ulang = false, hanya = null) {
       if (this.hpExporting) return;
       rows = (rows || []).map(r => ({ sf: r.username_sf || r[1] || '', odp: r.odp || r[3] || '', lat: +(r.lat || r[8]) || 0, lng: +(r.lng || r[9]) || 0, kab: r.kab || r[5] || '' })).filter(r => r.sf && r.odp);
       if (hanya && hanya.length) rows = rows.filter(r => hanya.includes(r.sf));
-      if (ulang) {
-        // SF yang sudah ditandai berhasil di SELA dikunci: rumahnya tidak boleh diganti (baca ulang dari spreadsheet)
-        await this.loadSelaStatus(tgl);
-        const kunci = this.selaOkList(tgl);
-        const dikunci = [...new Set(rows.filter(r => kunci.includes(r.sf)).map(r => r.sf))];
-        rows = rows.filter(r => !kunci.includes(r.sf));
-        if (!rows.length) { this._toast('Semua SF yang dipilih sudah ditandai berhasil di SELA, jadi rumahnya tidak diganti. Hapus tanda berhasilnya dulu kalau memang mau diganti.', 'error', 8000); return; }
-        const nSf = new Set(rows.map(r => r.sf)).size;
-        if (!confirm(`Pilih ulang rumah untuk ${nSf} SF?` + (dikunci.length ? `\n\n${dikunci.length} SF yang sudah berhasil di SELA tidak ikut diganti.` : '') + '\n\nRumah yang tercatat sebelumnya untuk SF ini akan diganti dengan rumah lain. Pastikan file lama SF ini belum (atau tidak jadi) masuk ke SELA.')) return;
-      }
       if (!rows.length) { this._toast('Belum ada plan untuk dibuatkan file SELA', 'error'); return; }
       this.hpExporting = true; this.hpStatus = 'Menyiapkan data rumah…';
       try {
@@ -943,8 +916,7 @@ function djpPlanData() {
 
     // ── Load plan tersimpan ──
     async loadPlan(forceRefresh = false) {
-      if (this._selaTgl !== this.viewTgl) { this.selaPilih = []; this._selaTgl = this.viewTgl; }
-      this.loadSelaStatus(this.viewTgl);
+      this.ulangOpen = false;
       const cacheKey = 'djp_plandata_' + this.viewTgl;
       const PLAN_TTL_MS = 5 * 60 * 1000; // 5 menit — cukup untuk navigasi bolak-balik
       let cacheAge = Infinity;
@@ -1002,8 +974,6 @@ function djpPlanData() {
         // Hapus dari tampilan lokal (server sudah menghapus) — tanpa muat ulang dari GAS
         this.planData = (this.planData || []).filter(r => (r.username_sf || r[1]) !== username_sf);
         try { localStorage.setItem('djp_plandata_' + this.viewTgl, JSON.stringify({ data: this.planData, ts: Date.now() })); } catch(e) {}
-        this.selaPilih = this.selaPilih.filter(x => x !== username_sf);
-        this.loadSelaStatus(this.viewTgl);
         this._toast(`🗑 Plan ${username_sf} dihapus (${d.deleted} baris)`, 'info');
       } catch(e) { this._toast('❌ ' + e.message, 'error', 6000); }
       this.menghapus = '';
