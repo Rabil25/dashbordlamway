@@ -177,7 +177,7 @@ function doGet(e) {
         data = getAllData(bulan);
         break;
       case 'target':
-        data = getTargetData();
+        data = getTargetData(bulan);
         break;
       case 'deepdive_odp':
         data = getDeepdiveOdp(bulan);
@@ -206,7 +206,7 @@ function getAllData(bulan) {
   const updateSf  = getRawSheetCached('Update SF', 'A2:AI', '');
   const listBulan = getListBulanCached();
 
-  const target = getTargetData();
+  const target = getTargetData(bulan);
 
   return {
     ok:        true,
@@ -224,31 +224,33 @@ function getAllData(bulan) {
 // ================================================================
 //  TARGET – baca sheet "Target" (Kabupaten | PS)
 // ================================================================
-function getTargetData() {
-  const cache    = CacheService.getScriptCache();
-  const cacheKey = 'target_data';
-
-  try {
-    const cached = cache.get(cacheKey);
-    if (cached) return JSON.parse(cached);
-  } catch(e) {}
-
-  const ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
-  const ws = ss.getSheetByName('Target');
+// Target per kabupaten. Kolom: KABUPATEN | PS | BULAN | IO.
+// BULAN kosong = default semua bulan; BULAN terisi menimpa default untuk bulan itu. IO kosong → PS × 1,44.
+function targetBulanKey_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, CONFIG.TIMEZONE, 'yyyy-MM');
+  var s = (v || '').toString().trim(); if (!s) return '';
+  var m;
+  if ((m = s.match(/^(\d{4})[-\/.]?(\d{1,2})$/))) return m[1] + '-' + ('0' + m[2]).slice(-2);
+  if ((m = s.match(/^(\d{1,2})[-\/.](\d{4})$/))) return m[2] + '-' + ('0' + m[1]).slice(-2);
+  if ((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) return m[3] + '-' + ('0' + m[1]).slice(-2);
+  return 'TIDAK-DIKENAL';
+}
+function getTargetData(bulanParam) {
+  var bulan = normPeriod(bulanParam);
+  var ss = SpreadsheetApp.openById(CONFIG.SHEET_ID);
+  var ws = ss.getSheetByName('Target');
   if (!ws) return { ok:false, error:'Sheet "Target" tidak ditemukan.' };
-
-  // Baca mulai baris 2 (baris 1 = header: Kabupaten | PS)
-  const values = ws.getDataRange().getValues().slice(1);
-  const targets = {};
-  for (let i = 0; i < values.length; i++) {
-    const kab = (values[i][0]||'').toString().trim().toUpperCase();
-    const ps  = parseFloat(values[i][1]) || 0;
-    if (kab) targets[kab] = { ps: ps, re: Math.round(ps*1.2), io: Math.round(ps*1.44) };
+  var values = ws.getDataRange().getValues().slice(1);
+  var def = {}, bln = {};
+  for (var i = 0; i < values.length; i++) {
+    var kab = (values[i][0] || '').toString().trim().toUpperCase(); if (!kab) continue;
+    var ps = parseFloat(values[i][1]) || 0, io = parseFloat(values[i][3]) || 0;
+    var t = { ps: ps, re: Math.round(ps * 1.2), io: io > 0 ? Math.round(io) : Math.round(ps * 1.44) };
+    var k = targetBulanKey_(values[i][2]);
+    if (!k) def[kab] = t; else if (k === bulan) bln[kab] = t;
   }
-
-  const result = { ok:true, targets: targets, updatedAt: new Date().toISOString() };
-  try { cache.put(cacheKey, JSON.stringify(result), 600); } catch(e) {}
-  return result;
+  var targets = {}; for (var a in def) targets[a] = def[a]; for (var b in bln) targets[b] = bln[b];
+  return { ok:true, bulan: bulan, targets: targets, khususBulan: Object.keys(bln), updatedAt: new Date().toISOString() };
 }
 
 // ================================================================
