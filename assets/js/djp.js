@@ -159,9 +159,10 @@ function djpPlanData() {
       } catch (e) { this._sela = null; this.selaInfo = 'Daftar ODP SELA belum dipasang — pilihan ODP memakai port tersedia'; }
     },
     _odpOk(o) {
-      // tercatat di SELA → harus ada homepass; belum tercatat di SELA (mis. ODP baru) → pakai port tersedia
+      // semua ODP wajib punya port tersedia minimal 1; yang tercatat di SELA juga wajib punya homepass
+      if (!((+o.avai || 0) >= 1)) return false;
       if (this._sela) { const x = this._sela[djpN(o.odp)]; if (x) return x.hp > 0; }
-      return (o.avai || 0) > 0;
+      return true;
     },
     _selaOf(o) { return (this._sela && this._sela[djpN(o.odp)]) || null; },
 
