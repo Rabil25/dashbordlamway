@@ -36,9 +36,19 @@ const P = {
 // Sheets otomatis mengubah teks '2026-11-12' menjadi sel bertipe tanggal,
 // jadi getValues() bisa mengembalikan Date ATAU string. Semua perbandingan
 // tanggal di file ini WAJIB lewat fungsi ini.
+// Selisih zona waktu (ms) dihitung SEKALI per eksekusi. Utilities.formatDate lambat (sekitar 1 ms per panggilan),
+// sehingga memanggilnya untuk setiap baris DJP_Plan (belasan ribu baris) memakan 10 detik lebih.
+let _DJP_TZ_MS = null;
+function djpTzMs_() {
+  if (_DJP_TZ_MS === null) {
+    const z = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'Z');   // mis. +0700
+    _DJP_TZ_MS = (z[0] === '-' ? -1 : 1) * (parseInt(z.slice(1, 3), 10) * 60 + parseInt(z.slice(3, 5), 10)) * 60000;
+  }
+  return _DJP_TZ_MS;
+}
 function djpNormTgl(val) {
   if (val === null || val === undefined || val === '') return '';
-  if (val instanceof Date) return Utilities.formatDate(val, CONFIG.TIMEZONE, 'yyyy-MM-dd');
+  if (val instanceof Date) return new Date(val.getTime() + djpTzMs_()).toISOString().slice(0, 10);
   return val.toString().trim().slice(0, 10);
 }
 
