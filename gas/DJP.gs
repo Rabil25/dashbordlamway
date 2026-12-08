@@ -55,6 +55,31 @@ function djpNormTgl(val) {
 // Hapus baris DJP_Plan yang cocok dengan kumpulan kunci 'tgl|username_sf'.
 // Baris berurutan dihapus per blok (deleteRows) supaya cepat.
 // Hanya baris yang cocok yang disentuh; baris lain tidak diubah.
+// Hapus baris-baris (nomor baris sheet, urut naik) TANPA menggeser belasan ribu baris di bawahnya:
+// lubang diisi dengan baris paling bawah, lalu yang dihapus hanya baris di ujung bawah sheet.
+// deleteRows di tengah sheet besar lambat (beberapa detik per panggilan). Urutan baris boleh berubah.
+function djpHapusBaris_(ws, hit) {
+  if (!hit.length) return 0;
+  const last = ws.getLastRow(), k = hit.length, ekor = last - k + 1;
+  if (k > 300 || ekor < 2) {                    // banyak baris (mis. bersih-bersih impor) → cara lama per blok
+    let end = k - 1;
+    while (end >= 0) { let st = end; while (st > 0 && hit[st - 1] === hit[st] - 1) st--; ws.deleteRows(hit[st], end - st + 1); end = st - 1; }
+    return k;
+  }
+  const H = new Set(hit), lubang = hit.filter(r => r < ekor), sumber = [];
+  for (let r = ekor; r <= last; r++) if (!H.has(r)) sumber.push(r);
+  if (lubang.length) {
+    const lebar = ws.getLastColumn();
+    const nilai = ws.getRange(ekor, 1, k, lebar).getValues();      // blok ekor dibaca sekali
+    const kontigu = lubang.every((r, i) => i === 0 || r === lubang[i - 1] + 1);
+    const isi = sumber.map(r => nilai[r - ekor]);
+    if (kontigu) ws.getRange(lubang[0], 1, isi.length, lebar).setValues(isi);
+    else lubang.forEach((r, i) => ws.getRange(r, 1, 1, lebar).setValues([isi[i]]));
+  }
+  ws.deleteRows(ekor, k);                        // hapus di ujung bawah: tidak ada baris yang digeser
+  return k;
+}
+
 function djpDeletePlanRows_(ws, keySet) {
   // cukup baca kolom TGL & USERNAME_SF (A:B), bukan seluruh kolom → jauh lebih cepat
   const last = ws.getLastRow();
@@ -65,15 +90,7 @@ function djpDeletePlanRows_(ws, keySet) {
     const key = djpNormTgl(values[i][P.TGL]) + '|' + (values[i][P.USERNAME_SF] || '').toString().trim();
     if (keySet[key]) hit.push(i + 2);                 // nomor baris sheet (1-based, data mulai baris 2)
   }
-  // Dari bawah ke atas, gabungkan baris berurutan jadi satu deleteRows
-  let end = hit.length - 1;
-  while (end >= 0) {
-    let start = end;
-    while (start > 0 && hit[start - 1] === hit[start] - 1) start--;
-    ws.deleteRows(hit[start], end - start + 1);
-    end = start - 1;
-  }
-  return hit.length;
+  return djpHapusBaris_(ws, hit);
 }
 
 
@@ -365,24 +382,28 @@ function djpPlanDelete(params) {
     return { ok:false, error:'Server sedang memproses simpan lain. Coba lagi sebentar.' };
   }
 
+  const _t0 = Date.now(), _ms = {};
   try {
     const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
     const ws = ss.getSheetByName(DJP_CONFIG.SHEET_PLAN);
     if (!ws) return { ok:false, error:'Sheet DJP_Plan tidak ditemukan.' };
+    _ms.open = Date.now() - _t0;
 
     const keySet = {};
     keySet[tgl + '|' + username_sf] = true;
     const deleted = djpDeletePlanRows_(ws, keySet);
+    _ms.plan = Date.now() - _t0;
     // homepass yang dipilih untuk plan ini ikut dihapus (rumahnya bebas dipilih lagi)
     try { const wh = ss.getSheetByName('DJP_Plan_Homepass'); if (wh) djpHpDeleteKeys_(wh, keySet); } catch(e) {}
+    _ms.rumah = Date.now() - _t0;
 
     // Invalidate cache
     try { CacheService.getScriptCache().remove('djp_plan_' + tgl); } catch(e) {}
 
     if (deleted === 0) {
-      return { ok:false, deleted: 0, error:'Tidak ada baris plan untuk ' + username_sf + ' pada ' + tgl + '.' };
+      return { ok:false, deleted: 0, error:'Tidak ada baris plan untuk ' + username_sf + ' pada ' + tgl + '.', _ms };
     }
-    return { ok:true, deleted };
+    return { ok:true, deleted, _ms };
   } catch(e) {
     return { ok:false, error:'djpPlanDelete: ' + e.message };
   } finally {
@@ -1050,9 +1071,7 @@ function djpHpDeleteKeys_(ws, keySet) {
   const last = ws.getLastRow(); if (last < 2) return 0;
   const vals = ws.getRange(2, 1, last - 1, 2).getValues(), hit = [];
   for (let i = 0; i < vals.length; i++) if (keySet[djpNormTgl(vals[i][0]) + '|' + String(vals[i][1] || '').trim()]) hit.push(i + 2);
-  let end = hit.length - 1;
-  while (end >= 0) { let s = end; while (s > 0 && hit[s - 1] === hit[s] - 1) s--; ws.deleteRows(hit[s], end - s + 1); end = s - 1; }
-  return hit.length;
+  return djpHapusBaris_(ws, hit);
 }
 function djpHpSheet_(nama) {
   const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
