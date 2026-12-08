@@ -1020,7 +1020,7 @@ function djpRealData() {
     fileName: '',
     uploading: false,
     msg: '',
-    SHEET_URL: 'https://docs.google.com/spreadsheets/d/1ioPvgGbRZIHb_zP-ushATvz434b3p1LQvGcpn1OxBIQ/edit',
+    SHEET_URL: 'https://docs.google.com/spreadsheets/d/18jxQHXok1Hd5IXrpB06JzkMEp1gEUevlDq49nTiqrK4/edit',
 
     init() {
       window.addEventListener('page-djp_real', () => { this.csvRows=[]; this.csvPreview=[]; this.msg=''; this.fileName=''; });
