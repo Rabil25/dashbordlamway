@@ -9,7 +9,10 @@
 // ================================================================
 
 const DJP_CONFIG = {
-  SHEET_ID:     '1ioPvgGbRZIHb_zP-ushATvz434b3p1LQvGcpn1OxBIQ',
+  // Data dashboard (DJP_Plan, DJP_Plan_Homepass, DJP_Realisasi_Baru, DJP_Realisasi_Homepass) di spreadsheet ringan sendiri,
+  // supaya simpan tidak menunggu hitung ulang rumus-rumus berat di spreadsheet Monitoring.
+  SHEET_ID:     '18jxQHXok1Hd5IXrpB06JzkMEp1gEUevlDq49nTiqrK4',   // KALA RIMBA – Data DJP
+  SRC_SHEET_ID: '1ioPvgGbRZIHb_zP-ushATvz434b3p1LQvGcpn1OxBIQ',   // Monitoring lama (Source WPI, ODPBot, Lamway …)
   SHEET_PLAN:   'DJP_Plan',
   SHEET_REAL2:  'DJP_Realisasi_Baru',   // kunjungan nyata: 1 baris = SF × desa × hari
   SHEET_ODP:    'ODPBot',
@@ -620,9 +623,9 @@ function djpImportSourceWPI() {
   const lock = LockService.getScriptLock();
   lock.waitLock(30000);
   try {
-    const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
-    const wsWPI = ss.getSheetByName('Source WPI');
-    const wsODP = ss.getSheetByName(DJP_CONFIG.SHEET_ODP);
+    const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID), src = SpreadsheetApp.openById(DJP_CONFIG.SRC_SHEET_ID);
+    const wsWPI = src.getSheetByName('Source WPI');
+    const wsODP = src.getSheetByName(DJP_CONFIG.SHEET_ODP);
     const wsPlan = ss.getSheetByName(DJP_CONFIG.SHEET_PLAN);
     if (!wsWPI || !wsODP || !wsPlan) throw new Error('Tab Source WPI / ODPBot / DJP_Plan tidak ditemukan');
     const U = s => (s === null || s === undefined ? '' : s.toString()).trim().toUpperCase();
@@ -698,8 +701,8 @@ function djpImportLamwayNov() {
   const TGL_MIN = '2026-11-01', TGL_MAX = '2026-11-12';
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
-    const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
-    const wsL = ss.getSheetByName('Lamway NOV_26'), wsODP = ss.getSheetByName(DJP_CONFIG.SHEET_ODP), wsPlan = ss.getSheetByName(DJP_CONFIG.SHEET_PLAN);
+    const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID), src = SpreadsheetApp.openById(DJP_CONFIG.SRC_SHEET_ID);
+    const wsL = src.getSheetByName('Lamway NOV_26'), wsODP = src.getSheetByName(DJP_CONFIG.SHEET_ODP), wsPlan = ss.getSheetByName(DJP_CONFIG.SHEET_PLAN);
     if (!wsL || !wsODP || !wsPlan) throw new Error('Tab Lamway NOV_26 / ODPBot / DJP_Plan tidak ditemukan');
     const U = s => (s === null || s === undefined ? '' : s.toString()).trim().toUpperCase();
 
