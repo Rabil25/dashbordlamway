@@ -1799,7 +1799,13 @@ function app() {
         // Alasan kendala dari CY ("Kategori|Alasan") → ambil bagian alasan
         const dtl = (r[C.KENDALA_DTL]||'').toString().trim();
         const alasan = dtl.includes('|') ? dtl.split('|').slice(1).join('|').trim() : dtl;
-        return { lat, lng, status: statusLabel, type, kendala, alasan, sf: r[C.NAMA_SF]||'', id: r[C.ID_ORDER]||'' };
+        // Paket pendek: IndReg / Tsel One / Eznet / HWA + speed; tanggal IO dd/mm/yyyy dari kolom DH (yyyymmdd)
+        const katP = String(r[C.PRODUK_KAT] || '').trim(), sp = String(r[C.SPEED] || '').trim();
+        const pendek = { 'indihome reguler': 'IndReg', 'tsel one': 'Tsel One', 'eznet': 'Eznet', 'hwa': 'HWA' }[katP.toLowerCase()] || katP;
+        const paket = [pendek, sp ? sp + (/^\d+$/.test(sp) ? ' Mbps' : '') : ''].filter(Boolean).join(' ');
+        const d8 = String(r[C.DATE_IO] || '').replace(/\D/g, '');
+        const tglIo = d8.length === 8 ? `${d8.slice(6, 8)}/${d8.slice(4, 6)}/${d8.slice(0, 4)}` : '';
+        return { lat, lng, status: statusLabel, type, kendala, alasan, paket, tglIo, sf: r[C.NAMA_SF]||'', id: r[C.ID_ORDER]||'' };
       });
     },
 
@@ -2153,6 +2159,8 @@ function app() {
           <b>${esc(r.id)}</b><br>
           SF: <b>${esc(r.sf)}</b><br>
           Status: <b style="color:${color}">${esc(r.status)}</b><br>
+          ${r.paket ? `Paket: <b>${esc(r.paket)}</b><br>` : ''}
+          ${r.tglIo ? `Tanggal IO: <b>${esc(r.tglIo)}</b><br>` : ''}
           ${r.alasan ? `Alasan: <b>${esc(r.alasan)}</b><br>` : ''}
           <small>${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}</small>
         </div>`);
