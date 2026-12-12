@@ -29,7 +29,7 @@ const AN = {
   KAT_C: ['C00000', 'D48A00', '8C8C8C', 'D9D9D9'],
   PROD: ['Tsel One', 'IndiHome Reguler', 'EZNet', 'HWA', 'Lainnya'],
   PROD_C: ['C00000', '404040', 'D48A00', 'BFBFBF', 'E7E6E6'],
-  TL: { 'Lampung Barat': 'TL Andres', 'Way Kanan': 'TL Agus' },
+  TL: { 'Lampung Barat': 'TL Andres Welsen', 'Way Kanan': 'TL Agus Setiawan dan TL Riski Ariansyah' },
 };
 const AN_BLN = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const anN = s => (s || '').toString().trim().toUpperCase();
