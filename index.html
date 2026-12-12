@@ -266,6 +266,10 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         SF Performance
       </button>
+      <button class="nav-sub-item" :class="{active:page==='program'}" @click="nav('program');menuOpen=false" aria-label="Program Insentif">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+        Program Insentif
+      </button>
 
       <!-- GROUP 3: LAPANGAN -->
       <div class="nav-group-lbl" style="margin-top:8px">🗺 Lapangan</div>
@@ -1848,6 +1852,151 @@
       </div>
 
       <!-- ══ PAGE: SF PERFORMANCE (NEW) ══ -->
+      <!-- ═══ PROGRAM INSENTIF ═══ -->
+      <div class="page" :class="{active:page==='program'}" x-show="!loading && allRows.length>0 && page==='program'">
+        <div class="section-hdr">
+          <div>
+            <div class="section-title">Program Insentif</div>
+            <div class="section-sub" x-text="cluster + ' · dihitung dari data order dan kunjungan DJP · data order per ' + (lastSync || 'muat terakhir')"></div>
+          </div>
+        </div>
+
+        <div class="sfp-tabs">
+          <button class="sfp-tab" :class="{active:progTab==='hits'}" @click="progTab='hits'">HITS</button>
+          <button class="sfp-tab" :class="{active:progTab==='yes'}" @click="progTab='yes'">YES</button>
+          <button class="sfp-tab" :class="{active:progTab==='wc'}" @click="progTab='wc'">Winning City</button>
+          <button class="sfp-tab" :class="{active:progTab==='satu'}" @click="progTab='satu'">SATU</button>
+        </div>
+
+        <!-- HITS & YES (tampilan sama) -->
+        <template x-for="kode in ['hits','yes']" :key="'pg'+kode">
+          <div x-show="progTab===kode">
+            <div class="card" style="margin-bottom:12px">
+              <div style="font-weight:700;font-size:15px" x-text="PROG_INFO[kode].nama"></div>
+              <div style="font-size:13px;line-height:1.6;margin-top:4px">
+                <div><b>Periode:</b> <span x-text="PROG_INFO[kode].periode"></span> · <b>Peserta:</b> <span x-text="PROG_INFO[kode].peserta"></span></div>
+                <div><b>Syarat:</b> <span x-text="PROG_INFO[kode].syarat"></span></div>
+                <div><b>Hadiah:</b> <span x-text="PROG_INFO[kode].tier.slice().reverse().map(t => '≥ ' + t[0] + ' RE → ' + progRupiah(t[1])).join(' · ')"></span> · <span x-text="PROG_INFO[kode].bayar"></span></div>
+              </div>
+            </div>
+            <div class="sfp-kpi-row">
+              <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">Peserta</div><div class="sfp-kpi-num" x-text="prog.ringkas[kode].peserta"></div><div class="sfp-kpi-sub">Sales Force</div></div>
+              <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">Sudah dapat hadiah</div><div class="sfp-kpi-num" x-text="prog.ringkas[kode].dapat"></div><div class="sfp-kpi-sub" x-text="'perkiraan ' + progRupiah(prog.ringkas[kode].total)"></div></div>
+              <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">RE sudah PS</div><div class="sfp-kpi-num" x-text="prog.ringkas[kode].re"></div><div class="sfp-kpi-sub">dihitung untuk hadiah</div></div>
+              <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">RE belum PS</div><div class="sfp-kpi-num" x-text="prog.ringkas[kode].belum"></div><div class="sfp-kpi-sub" x-text="'kalau semua PS: ' + progRupiah(prog.ringkas[kode].potensi)"></div></div>
+            </div>
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="sfp-tbl-scroll"><table class="sfp-tbl">
+                <thead><tr><th>Sales Force</th><th>Team Leader</th><th>RE sudah PS</th><th>RE belum PS</th><th>Tingkat</th><th>Kurang ke tingkat berikutnya</th><th>Perkiraan hadiah</th><th>Kalau semua PS</th></tr></thead>
+                <tbody>
+                  <template x-for="s in prog[kode]" :key="kode+s.code">
+                    <tr>
+                      <td><b x-text="s.nama"></b><br><small class="mono" style="opacity:.7" x-text="s.code + (s.jenis ? ' · ' + s.jenis : '')"></small></td>
+                      <td x-text="s.tl"></td>
+                      <td style="text-align:center;font-weight:700" x-text="s.ps"></td>
+                      <td style="text-align:center" x-text="s.belum || '-'"></td>
+                      <td style="text-align:center" x-text="s.tingkat"></td>
+                      <td style="text-align:center" x-text="s.target ? (s.kurang + ' RE lagi (ke ' + s.target + ')') : 'Tingkat tertinggi'"></td>
+                      <td style="text-align:right;font-weight:700" :style="s.hadiah ? 'color:#2f7a3a' : ''" x-text="s.hadiah ? progRupiah(s.hadiah) : '-'"></td>
+                      <td style="text-align:right" x-text="s.potensi ? progRupiah(s.potensi) : '-'"></td>
+                    </tr>
+                  </template>
+                  <tr x-show="!prog[kode].length"><td colspan="8" style="text-align:center;padding:16px">Belum ada peserta di cluster ini.</td></tr>
+                </tbody>
+              </table></div>
+            </div>
+            <p style="font-size:12px;opacity:.8;margin-top:8px">RE yang sudah PS setelah 25 Desember atau dibatalkan tidak dihitung. "Kalau semua PS" menganggap semua RE yang belum PS berhasil PS paling lambat 25 Desember.</p>
+          </div>
+        </template>
+
+        <!-- WINNING CITY -->
+        <div x-show="progTab==='wc'">
+          <div class="card" style="margin-bottom:12px">
+            <div style="font-weight:700;font-size:15px" x-text="PROG_INFO.wc.nama"></div>
+            <div style="font-size:13px;line-height:1.6;margin-top:4px">
+              <div><b>Periode:</b> <span x-text="PROG_INFO.wc.periode"></span> · <b>Peserta:</b> <span x-text="PROG_INFO.wc.peserta"></span></div>
+              <div><b>Syarat:</b> <span x-text="PROG_INFO.wc.syarat"></span></div>
+              <div><b>Hadiah:</b> Top 1–5 (minimal 25 PS) Rp2.200.000–Rp3.000.000 · Top 6–15 (minimal 20 PS) Rp1.000.000–Rp1.900.000 · Top 16–50 (minimal 15 PS) Rp500.000 · <span x-text="PROG_INFO.wc.bayar"></span></div>
+            </div>
+            <div style="margin-top:8px;display:flex;gap:6px;align-items:center;font-size:13px">
+              <b>Bulan:</b>
+              <button class="btn btn-sm" :class="progWcBulan==='202611' ? 'btn-primary' : 'btn-ghost'" @click="progWcBulan='202611'">November 2026</button>
+              <button class="btn btn-sm" :class="progWcBulan==='202612' ? 'btn-primary' : 'btn-ghost'" @click="progWcBulan='202612'">Desember 2026</button>
+            </div>
+          </div>
+          <div class="sfp-kpi-row">
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">PS Telkomsel One</div><div class="sfp-kpi-num" x-text="prog.ringkas.wc.ps"></div><div class="sfp-kpi-sub">seluruh SF cluster ini</div></div>
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">Minimal 25 PS</div><div class="sfp-kpi-num" x-text="prog.ringkas.wc.top5"></div><div class="sfp-kpi-sub">kandidat Top 1–5</div></div>
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">20–24 PS</div><div class="sfp-kpi-num" x-text="prog.ringkas.wc.top15"></div><div class="sfp-kpi-sub">kandidat Top 6–15</div></div>
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">15–19 PS</div><div class="sfp-kpi-num" x-text="prog.ringkas.wc.top50"></div><div class="sfp-kpi-sub">kandidat Top 16–50</div></div>
+          </div>
+          <div class="card" style="padding:0;overflow:hidden">
+            <div class="sfp-tbl-scroll"><table class="sfp-tbl">
+              <thead><tr><th>Sales Force</th><th>Team Leader</th><th>PS Telkomsel One</th><th>Lolos ambang</th><th>Kurang ke ambang berikutnya</th></tr></thead>
+              <tbody>
+                <template x-for="s in prog.wc" :key="'wc'+s.code">
+                  <tr>
+                    <td><b x-text="s.nama"></b><br><small class="mono" style="opacity:.7" x-text="s.code"></small></td>
+                    <td x-text="s.tl"></td>
+                    <td style="text-align:center;font-weight:700" x-text="s.ps"></td>
+                    <td style="text-align:center" :style="s.kat ? 'color:#2f7a3a;font-weight:700' : ''" x-text="s.kat || 'Belum'"></td>
+                    <td style="text-align:center" x-text="s.target ? (s.kurang + ' PS lagi (ke ' + s.target + ')') : 'Ambang tertinggi'"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table></div>
+          </div>
+          <p style="font-size:12px;opacity:.8;margin-top:8px">Peringkat akhir ditentukan se-Area Sumatera, jadi "lolos ambang" belum tentu masuk peringkat. Paket Internet 30 Mbps ikut dihitung sebagai Telkomsel One.</p>
+        </div>
+
+        <!-- SATU -->
+        <div x-show="progTab==='satu'">
+          <div class="card" style="margin-bottom:12px">
+            <div style="font-weight:700;font-size:15px" x-text="PROG_INFO.satu.nama"></div>
+            <div style="font-size:13px;line-height:1.6;margin-top:4px">
+              <div><b>Periode:</b> <span x-text="PROG_INFO.satu.periode"></span> · <b>Peserta:</b> <span x-text="PROG_INFO.satu.peserta"></span></div>
+              <div><b>Syarat per SF:</b> <span x-text="PROG_INFO.satu.syarat"></span></div>
+              <div><b>Hadiah:</b> <span x-text="PROG_INFO.satu.bayar"></span>. Kuota regional 125 paket per bulan.</div>
+            </div>
+            <div style="margin-top:8px;font-size:12.5px">
+              <span x-show="progVisitLoading">⏳ Memuat data kunjungan DJP…</span>
+              <span x-show="!progVisitLoading && progVisitTs" x-text="'Data kunjungan DJP dimuat pukul ' + progVisitTs"></span>
+              <span x-show="progVisitErr" style="color:#a3271b" x-text="progVisitErr"></span>
+              <button class="btn btn-ghost btn-xs" @click="loadProgVisit(true)" :disabled="progVisitLoading">↻ Muat ulang</button>
+            </div>
+          </div>
+          <div class="sfp-kpi-row">
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">Team Leader</div><div class="sfp-kpi-num" x-text="prog.ringkas.satu.tl"></div><div class="sfp-kpi-sub" x-text="prog.ringkas.satu.sf + ' Sales Force'"></div></div>
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">SF lolos</div><div class="sfp-kpi-num" x-text="prog.ringkas.satu.lolos"></div><div class="sfp-kpi-sub">PS dan DJP terpenuhi</div></div>
+            <div class="sfp-kpi-card"><div class="sfp-kpi-lbl">Perkiraan hadiah</div><div class="sfp-kpi-num" style="font-size:22px" x-text="progRupiah(prog.ringkas.satu.total)"></div><div class="sfp-kpi-sub">seluruh TL cluster ini</div></div>
+          </div>
+          <template x-for="g in prog.satu" :key="'satu'+g.tl">
+            <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px">
+              <div style="padding:10px 14px;font-weight:700;display:flex;gap:10px;flex-wrap:wrap">
+                <span x-text="'TL ' + g.tl"></span><span style="flex:1"></span>
+                <span x-text="g.lolos + ' dari ' + g.anggota.length + ' SF lolos · perkiraan ' + progRupiah(g.reward)"></span>
+              </div>
+              <div class="sfp-tbl-scroll"><table class="sfp-tbl">
+                <thead><tr><th>Sales Force</th><th>PS November</th><th>Ambang PS Desember</th><th>PS Desember</th><th>DJP Desember (minimal 60)</th><th>Status</th></tr></thead>
+                <tbody>
+                  <template x-for="s in g.anggota" :key="'st'+s.code">
+                    <tr>
+                      <td><b x-text="s.nama"></b><br><small class="mono" style="opacity:.7" x-text="s.code"></small></td>
+                      <td style="text-align:center" x-text="s.nov"></td>
+                      <td style="text-align:center" x-text="s.ambang"></td>
+                      <td style="text-align:center;font-weight:700" :style="s.lolosPs ? 'color:#2f7a3a' : ''" x-text="s.des + (s.kurangPs ? ' (kurang ' + s.kurangPs + ')' : ' ✓')"></td>
+                      <td style="text-align:center;font-weight:700" :style="s.lolosDjp ? 'color:#2f7a3a' : ''" x-text="s.djp + (s.kurangDjp ? ' (kurang ' + s.kurangDjp + ')' : ' ✓')"></td>
+                      <td style="text-align:center" :style="s.lolos ? 'color:#2f7a3a;font-weight:700' : ''" x-text="s.lolos ? 'Lolos' : 'Belum'"></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table></div>
+            </div>
+          </template>
+          <p style="font-size:12px;opacity:.8;margin-top:8px">PS dihitung dari data order dashboard; program memakai PS di web SELA yang sudah direkon agency, jadi angkanya bisa sedikit berbeda. DJP = homepass yang divisit (dari Realisasi DJP).</p>
+        </div>
+      </div>
+
       <div class="page" :class="{active:page==='sfperf'}" x-show="!loading && allRows.length>0">
         <div class="section-hdr">
           <div>
@@ -3295,6 +3444,7 @@
 <div class="toast-wrap" id="toast-wrap"></div>
 
 <script src="assets/js/config.js"></script>
+<script src="assets/js/program.js"></script>
 <script src="assets/js/app.js"></script>
 <script src="assets/js/djp.js"></script>
 <script src="assets/js/timeline.js"></script>

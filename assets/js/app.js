@@ -103,6 +103,7 @@ function app() {
     ddTab: 'channel',
     olTab: 'ringkasan',
     sfpTab: 'scorecard',
+    progTab: 'hits', progWcBulan: '202612', progVisit: {}, progVisitLoading: false, progVisitErr: '', progVisitTs: '',
     simDrr: 0,
 
     // Charts refs
@@ -337,6 +338,7 @@ function app() {
         if (['djp_plan','djp_real','djp_daily','djp_odp_list','timeline'].includes(p)) {
           window.dispatchEvent(new CustomEvent('page-' + p));
         }
+        if (p === 'program') this.loadProgVisit();
         // Prioritas memuat sendiri saat dibuka (tanpa klik "Muat Data")
         if (p === 'prioritas') {
           if (!this.prioritasOdpRaw.length) this.loadPrioritas().catch(() => {});
@@ -348,7 +350,7 @@ function app() {
     get pageTitle() {
       const map = {
         dashboard:'Sales Dashboard', d2d:'D2D Sales', deepdive:'Deepdive Sales',
-        outlook:'Outlook Sales', sfperf:'SF Performance',
+        outlook:'Outlook Sales', sfperf:'SF Performance', program:'Program Insentif',
         sf:'Performa SF', order:'Detail Order', kendala:'Kendala', peta:'Peta', prioritas:'Prioritas Kunjungan',
         djp_plan:'Plan DJP', timeline:'Timeline Desa', djp_real:'Realisasi DJP', djp_daily:'DJP Daily', djp_odp_list:'List ODP', konversi_odp:'Konversi ODP',
       };
@@ -829,6 +831,25 @@ function app() {
     },
 
     get sfTable() { return this.buildSFTable(); },
+
+    // ── Program insentif (HITS, YES, Winning City, SATU) — lihat assets/js/program.js ──
+    get prog() {
+      const key = [this.cluster, _loadSeq, this.allRows.length, (this.sfMaster || []).length, this.progWcBulan, this.progVisitTs].join('|');
+      if (_progKey === key && _progCache) return _progCache;
+      _progCache = programCompute(this); _progKey = key;
+      return _progCache;
+    },
+    async loadProgVisit(paksa) {
+      if (this.progVisitLoading || (!paksa && this.progVisitTs)) return;
+      this.progVisitLoading = true; this.progVisitErr = '';
+      try {
+        const d = await fetch('/api/data?type=djp_hp_visit_sf&bulan=2026-12', { headers: { Authorization: 'Bearer ' + (localStorage.getItem('wok_token') || '') }, cache: 'no-store' }).then(r => r.json());
+        if (!d || !d.ok) throw new Error((d && d.error) || 'gagal');
+        this.progVisit = d.data || {};
+        const n = new Date(); this.progVisitTs = n.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) { this.progVisitErr = 'Data kunjungan DJP gagal dimuat: ' + e.message; }
+      this.progVisitLoading = false;
+    },
 
     get filteredSF() {
       let arr = this.sfTable;

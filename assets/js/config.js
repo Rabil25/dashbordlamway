@@ -262,6 +262,7 @@ function getSFAction(ps, target, hariIni) {
 //  filter 885 baris hanya dijalankan 1x per perubahan cluster/data
 // ============================================================
 let _frCache = null, _frKey = '';
+let _progCache = null, _progKey = '';   // cache program insentif
 let _loadSeq = 0; // naik setiap allRows diganti → cache filter ikut diperbarui
 let _fprCache = null, _fprKey = '';
 
