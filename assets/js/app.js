@@ -557,6 +557,11 @@ function app() {
       if (this.cfg.bulan === currentPeriod()) return new Date().getDate();
       return daysInPeriod(this.cfg.bulan);
     },
+    // Hari acuan MTD untuk PPT: tanggal akhir di filter, paling lambat hari berjalan (bulan ini → hari ini)
+    get hariAcuan() {
+      const akhir = parseInt(this.cfg.tglAkhir, 10) || this.hariBerjalan;
+      return Math.max(1, Math.min(akhir, this.hariBerjalan));
+    },
 
     inRange(val) {
       if (val === null || val === undefined || val === '') return false;

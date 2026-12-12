@@ -41,7 +41,7 @@ const cgl = g => CG_LABEL[g].charAt(0).toLowerCase() + CG_LABEL[g].slice(1);   /
 async function cmpCollect(app, mode) {
   const bulan = app.cfg.bulan;
   const days = daysInPeriod(bulan);
-  const refDay = Math.min(app.hariBerjalan, days);
+  const refDay = Math.min(app.hariAcuan || app.hariBerjalan, days);   // ikut tanggal akhir di filter
   const end = +(bulan.replace('-', '') + String(refDay).padStart(2, '0'));
   let W, W0, label, label0;
   if (mode === 'mingguan') {

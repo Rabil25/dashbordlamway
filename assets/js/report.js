@@ -48,7 +48,7 @@ async function reportCollect(app, opts = {}) {
   const bulan = app.cfg.bulan;
   const days = daysInPeriod(bulan);
   // Hari acuan = akhir rentang tanggal yang dipakai KPI dashboard (bulan berjalan: hari ini)
-  const hari = Math.min(parseInt(app.kpi.hariPS) || app.hariBerjalan, app.hariBerjalan, days);
+  const hari = Math.min(app.hariAcuan || parseInt(app.kpi.hariPS) || app.hariBerjalan, app.hariBerjalan, days);   // ikut tanggal akhir di filter
   const sisa = Math.max(days - hari, 0);
   const kabs = (CLUSTER[app.cluster]?.kab || []).map(k => k.toUpperCase());
 

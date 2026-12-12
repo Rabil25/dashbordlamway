@@ -60,7 +60,7 @@ const anJoin = arr => arr.join(' / ');
 async function anCollect(app, mode) {
   try { await app.loadArpu(); } catch (e) {}
   const bulan = app.cfg.bulan, days = daysInPeriod(bulan);
-  const refDay = Math.max(1, Math.min(app.hariBerjalan || days, days));
+  const refDay = Math.max(1, Math.min(app.hariAcuan || app.hariBerjalan || days, days));   // ikut tanggal akhir di filter
   const end = +(bulan.replace('-', '') + String(refDay).padStart(2, '0'));
   const prev = prevPeriod(bulan);
   let W, W0, label, label0;
@@ -178,7 +178,8 @@ function anEntity(app, D, e, idx, all, visits, visCur, desaAll, katMap) {
   Object.assign(o, met(D.W)); o.ps0 = met(D.W0).ps;
   o.tgtM = sum(e.kabs.map(k => (app.cfg.targets[k] || {}).ps || 0));
   o.psre = o.re ? o.ps / o.re * 100 : null;
-  o.monthly = D.trendM.map(m => { const p = m.replace('-', ''); return rows.filter(r => isPS(r) && String(ymdNum(r[C.DATE_PS])).slice(0, 6) === p).length; });
+  const _batas = +(D.bulan.replace('-', '') + String(D.refDay).padStart(2, '0'));   // bulan ini: hanya sampai hari acuan
+  o.monthly = D.trendM.map(m => { const p = m.replace('-', ''); return rows.filter(r => isPS(r) && String(ymdNum(r[C.DATE_PS])).slice(0, 6) === p && (m !== D.bulan || ymdNum(r[C.DATE_PS]) <= _batas)).length; });
   if (D.mode === 'mingguan') {
     o.tgtW = o.tgtM * D.wDays / D.days; o.ach = o.tgtW ? o.ps / o.tgtW * 100 : null;
     o.drr = o.ps / D.wDays; o.mtd = o.monthly[4]; o.drrM = o.mtd / D.refDay;
