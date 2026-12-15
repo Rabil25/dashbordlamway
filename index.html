@@ -620,6 +620,13 @@
               <template x-if="kpi.cancel > 0">
                 <div class="te-meta" style="color:var(--danger)">Batal <strong x-text="kpi.cancel"></strong></div>
               </template>
+              <div class="te-meta" style="font-size:inherit;color:var(--text-2);margin-top:4px" title="Semua paket kecuali HWA, dibanding bulan lalu pada rentang tanggal yang sama">
+                Tanpa HWA: <strong x-text="kpi.noHwa.ps"></strong>
+                <span x-show="kpi.noHwa.psPrev > 0"> · vs LM <strong x-text="kpi.noHwa.psPrev"></strong>
+                  <span :class="kpi.noHwa.momPS>=0 ? 'up' : 'down'" x-text="kpi.noHwa.momPS !== null ? 'MoM ' + (kpi.noHwa.momPS>=0?'+':'')+kpi.noHwa.momPS+'%' : ''"></span>
+                </span>
+              </div>
+
             </div>
           </div>
 
@@ -659,6 +666,12 @@
                   </span>
                 </template>
               </div>
+              <div style="font-size:10.5px;color:var(--text-2);margin-top:4px" title="Semua paket kecuali HWA, dibanding bulan lalu pada rentang tanggal yang sama">
+                Tanpa HWA: <strong x-text="kpi.noHwa.io"></strong>
+                <span x-show="kpi.noHwa.ioPrev > 0"> · vs LM <strong x-text="kpi.noHwa.ioPrev"></strong>
+                  <span :class="kpi.noHwa.momIO>=0 ? 'up' : 'down'" x-text="kpi.noHwa.momIO !== null ? 'MoM ' + (kpi.noHwa.momIO>=0?'+':'')+kpi.noHwa.momIO+'%' : ''"></span>
+                </span>
+              </div>
             </div>
 
             <!-- RE -->
@@ -694,6 +707,12 @@
                     <span :class="kpi.momREvsLast>=0 ? 'up' : 'down'" x-text="kpi.momREvsLast !== null ? (kpi.momREvsLast>=0?'+':'')+kpi.momREvsLast+'%' : ''"></span>
                   </span>
                 </template>
+              </div>
+              <div style="font-size:10.5px;color:var(--text-2);margin-top:4px" title="Semua paket kecuali HWA, dibanding bulan lalu pada rentang tanggal yang sama">
+                Tanpa HWA: <strong x-text="kpi.noHwa.re"></strong>
+                <span x-show="kpi.noHwa.rePrev > 0"> · vs LM <strong x-text="kpi.noHwa.rePrev"></strong>
+                  <span :class="kpi.noHwa.momRE>=0 ? 'up' : 'down'" x-text="kpi.noHwa.momRE !== null ? 'MoM ' + (kpi.noHwa.momRE>=0?'+':'')+kpi.noHwa.momRE+'%' : ''"></span>
+                </span>
               </div>
             </div>
           </div>

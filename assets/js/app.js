@@ -611,6 +611,8 @@ function app() {
     get kpi() {
       const rows = this.filteredRows;
       let io=0, re=0, ps=0, cancel=0;
+      let ioX=0, reX=0, psX=0, ioXp=0, reXp=0, psXp=0;   // tanpa HWA
+      const isHwa = r => String(r[C.PRODUK_KAT] || '').trim().toUpperCase() === 'HWA';
       const bulan = this.cfg.bulan;
       const today = new Date();
       const hariPS = parseInt(this.cfg.tglAkhir) || today.getDate();
@@ -629,12 +631,12 @@ function app() {
         const valRE = (r[C.VAL_RE]||'').toString().trim();
         const valPS = (r[C.VAL_PS]||'').toString().trim();
         // IO: masuk rentang tanggal IO + status IO tidak kosong
-        if (blnIO === bulan && this.inRange(r[C.TGL_IO]) && valIO !== '') io++;
+        if (blnIO === bulan && this.inRange(r[C.TGL_IO]) && valIO !== '') { io++; if (!isHwa(r)) ioX++; }
         // RE: masuk rentang tanggal RE + status RE tidak kosong
-        if (blnRE === bulan && this.inRange(r[C.TGL_RE]) && valRE !== '') re++;
+        if (blnRE === bulan && this.inRange(r[C.TGL_RE]) && valRE !== '') { re++; if (!isHwa(r)) reX++; }
         // PS: masuk rentang tanggal PS + status PS tidak kosong
         if (blnPS === bulan && this.inRange(r[C.TGL_PS]) && valPS !== '') {
-          ps++;
+          ps++; if (!isHwa(r)) psX++;
           // weekly PS
           const tgl = r[C.DATE_PS] || r[C.DATE_IO] || '';
           const tglFmt = (tgl && typeof tgl === 'string' && tgl.length === 8)
@@ -657,9 +659,9 @@ function app() {
         const valIO = (r[C.VAL_IO]||'').toString().trim();
         const valRE = (r[C.VAL_RE]||'').toString().trim();
         const valPS = (r[C.VAL_PS]||'').toString().trim();
-        if (blnPS === prevBulan && this.inRange(r[C.TGL_PS]) && valPS !== '') psPrevTotal++;
-        if (blnIO === prevBulan && this.inRange(r[C.TGL_IO]) && valIO !== '') ioPrevTotal++;
-        if (blnRE === prevBulan && this.inRange(r[C.TGL_RE]) && valRE !== '') rePrevTotal++;
+        if (blnPS === prevBulan && this.inRange(r[C.TGL_PS]) && valPS !== '') { psPrevTotal++; if (!isHwa(r)) psXp++; }
+        if (blnIO === prevBulan && this.inRange(r[C.TGL_IO]) && valIO !== '') { ioPrevTotal++; if (!isHwa(r)) ioXp++; }
+        if (blnRE === prevBulan && this.inRange(r[C.TGL_RE]) && valRE !== '') { rePrevTotal++; if (!isHwa(r)) reXp++; }
       });
 
       // Total targets for cluster
@@ -690,6 +692,13 @@ function app() {
         rePrev: rePrevTotal,
         momIOvsLast: ioPrevTotal > 0 ? Math.round((io - ioPrevTotal) / ioPrevTotal * 100) : null,
         momREvsLast: rePrevTotal > 0 ? Math.round((re - rePrevTotal) / rePrevTotal * 100) : null,
+        // tanpa HWA (semua paket kecuali HWA) + MoM dengan rentang tanggal yang sama
+        noHwa: {
+          io: ioX, re: reX, ps: psX, ioPrev: ioXp, rePrev: reXp, psPrev: psXp,
+          momIO: ioXp > 0 ? Math.round((ioX - ioXp) / ioXp * 100) : null,
+          momRE: reXp > 0 ? Math.round((reX - reXp) / reXp * 100) : null,
+          momPS: psXp > 0 ? Math.round((psX - psXp) / psXp * 100) : null,
+        },
       };
     },
 
