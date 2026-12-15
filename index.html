@@ -3060,6 +3060,25 @@
               <button type="button" class="btn btn-ghost btn-sm" x-show="planData.length" @click="bukaPilihUlang()" :disabled="hpExporting" title="Pilih SF yang gagal di SELA, lalu ganti rumahnya atau unduh ulang filenya">↺ Pilih ulang rumah</button>
             </div>
           </div>
+          <!-- Pop-up peringatan: SF yang ODP-nya tidak punya homepass -->
+          <div x-show="hpTanpa.length" x-cloak style="position:fixed;inset:0;z-index:9001;background:rgba(20,12,6,.55);display:flex;align-items:center;justify-content:center;padding:16px">
+            <div role="alertdialog" aria-label="SF tanpa homepass" style="background:var(--surface,#fbf5e8);color:var(--text-1,#2b1d12);border:1px solid var(--surface-border,#d8c39c);border-left:6px solid #b7791f;border-radius:14px;width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35)">
+              <div style="padding:16px 18px 6px"><h3 style="margin:0 0 4px">⚠ Ada SF yang tidak dapat homepass</h3>
+                <p style="margin:0;font-size:13.5px" x-text="hpTanpa.length + ' SF di bawah ini punya ODP tanpa homepass, jadi ODP tersebut tidak ada di file SELA. Lakukan plan manual di SELA untuk ODP tersebut.'"></p></div>
+              <div style="overflow:auto;padding:6px 18px;flex:1">
+                <template x-for="(x, i) in hpTanpa" :key="'tp'+x.sf">
+                  <div style="padding:8px 0;border-bottom:1px dashed var(--surface-border,#e3d3b6);font-size:13.5px">
+                    <b x-text="(i + 1) + '. ' + x.nama"></b> <small class="mono" style="opacity:.7" x-text="x.sf"></small>
+                    <div style="margin-top:2px" x-text="'ODP tanpa homepass: ' + x.odps.join(', ')"></div>
+                  </div>
+                </template>
+              </div>
+              <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--surface-border,#e3d3b6)">
+                <button type="button" class="btn btn-ghost btn-sm" @click="salinHpTanpa()">📋 Salin daftar</button>
+                <button type="button" class="btn btn-primary btn-sm" @click="hpTanpa = []">Mengerti</button>
+              </div>
+            </div>
+          </div>
           <!-- Pop-up pilih ulang rumah per SF -->
           <div x-show="ulangOpen" x-cloak @keydown.escape.window="ulangOpen=false" style="position:fixed;inset:0;z-index:9000;background:rgba(20,12,6,.55);display:flex;align-items:center;justify-content:center;padding:16px">
             <div @click.outside="ulangOpen=false" role="dialog" aria-label="Pilih ulang rumah" style="background:var(--surface,#fbf5e8);color:var(--text-1,#2b1d12);border:1px solid var(--surface-border,#d8c39c);border-radius:14px;width:min(560px,100%);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.35)">

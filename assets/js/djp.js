@@ -46,7 +46,8 @@ function djpPlanData() {
     _sela: null,        // ODP yang ada homepass di SELA: { KODE: {hp, p, v} } (data/sela_odp.json)
     selaInfo: '',
     hpExporting: false,
-    hpStatus:    '',     // teks proses file SELA (langkah yang sedang berjalan)
+    hpStatus:    '',
+    hpTanpa:     [],     // pop-up: SF yang ODP-nya tidak dapat homepass → tugaskan manual di SELA     // teks proses file SELA (langkah yang sedang berjalan)
     ulangOpen:   false,  // pop-up pilih ulang rumah
     ulangPilih:  [],     // SF yang dicentang di pop-up
     ulangTempel: '',     // ID SF gagal yang ditempel dari SELA
@@ -770,7 +771,7 @@ function djpPlanData() {
     // hanya = daftar SF (kosong/null = semua SF di plan)
     async unduhUploadSela(rows, tgl, ulang = false, hanya = null) {
       if (this.hpExporting) return;
-      rows = (rows || []).map(r => ({ sf: r.username_sf || r[1] || '', odp: r.odp || r[3] || '', lat: +(r.lat || r[8]) || 0, lng: +(r.lng || r[9]) || 0, kab: r.kab || r[5] || '' })).filter(r => r.sf && r.odp);
+      rows = (rows || []).map(r => ({ sf: r.username_sf || r[1] || '', odp: r.odp || r[3] || '', lat: +(r.lat || r[8]) || 0, lng: +(r.lng || r[9]) || 0, kab: r.kab || r[5] || '', nama: r.nama_sf || r[2] || '' })).filter(r => r.sf && r.odp);
       if (hanya && hanya.length) rows = rows.filter(r => hanya.includes(r.sf));
       if (!rows.length) { this._toast('Belum ada plan untuk dibuatkan file SELA', 'error'); return; }
       this.hpExporting = true; this.hpStatus = 'Menyiapkan data rumah…';
@@ -790,7 +791,8 @@ function djpPlanData() {
         const [y, m, d] = String(tgl).split('-'), tglTxt = `${d}-${m}-${y}`;
         const hari = t => Math.round((new Date(tgl + 'T00:00:00') - new Date(t + 'T00:00:00')) / 864e5);
         const bySf = {}; rows.forEach(r => (bySf[r.sf] = bySf[r.sf] || []).push(r));
-        const out = [], kurang = [], cadangan = [], pakai = new Set(), catat = [];
+        const out = [], kurang = [], cadangan = [], pakai = new Set(), catat = [], tanpa = {};
+        const namaSf = {}; rows.forEach(r => { if (r.nama) namaSf[r.sf] = r.nama; });
         let dipakaiUlang = 0, dipilihBaru = 0;
         // rumah yang sudah tercatat untuk SF lain di tanggal ini tidak boleh dipakai lagi
         const milikLain = sf => { const s = new Set(); Object.entries(recTgl).forEach(([k, L]) => { if (k !== sf) L.forEach(x => s.add(x[1])); }); return s; };
@@ -829,9 +831,12 @@ function djpPlanData() {
             const ambil = cand.slice(0, DJP_HP_PER_ODP), pick = ambil.map(x => x[0]);
             if (ambil.some(x => x[1] > 0)) cadangan.push(r.odp);
             if (pick.length < DJP_HP_PER_ODP) kurang.push(`${r.odp} (${pick.length})`);
+            if (!pick.length) (tanpa[sf] = tanpa[sf] || []).push(r.odp);
             pick.forEach(h => { pakai.add(h[0]); out.push([sf, String(h[0]), tglTxt]); catat.push({ tgl, sf, odp: r.odp, hp: String(h[0]) }); });
           });
         }
+        // pop-up peringatan: SF yang (sebagian) ODP-nya tidak mendapat homepass → penugasan manual di SELA
+        this.hpTanpa = Object.keys(tanpa).map(k => ({ sf: k, nama: namaSf[k] || k, odps: tanpa[k] })).sort((a, b) => a.nama.localeCompare(b.nama));
         if (!out.length) throw new Error('Tidak ada homepass yang cocok dengan ODP di plan ini');
         // catat dulu ke spreadsheet (mengganti catatan lama SF yang dipilih ulang), baru unduh
         if (catat.length) {
@@ -855,6 +860,11 @@ function djpPlanData() {
           (kurang.length ? ` · ${kurang.length} ODP kurang dari ${DJP_HP_PER_ODP} homepass: ${kurang.slice(0, 3).join(', ')}${kurang.length > 3 ? '…' : ''}` : ''), kurang.length ? 'error' : 'success', 9000);
       } catch (e) { this._toast('❌ ' + e.message, 'error', 7000); }
       this.hpExporting = false; this.hpStatus = '';
+    },
+
+    salinHpTanpa() {
+      const t = 'SF tanpa homepass (plan manual di SELA) – ' + this.viewTgl + '\n' + this.hpTanpa.map((x, i) => `${i + 1}. ${x.nama} (${x.sf}): ${x.odps.join(', ')}`).join('\n');
+      try { navigator.clipboard.writeText(t); this._toast('📋 Daftar disalin', 'success', 2500); } catch (e) {}
     },
 
     // ── Save all draft (per SF) ──
