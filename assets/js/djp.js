@@ -838,7 +838,12 @@ function djpPlanData() {
           });
         }
         // pop-up peringatan: SF yang (sebagian) ODP-nya tidak mendapat homepass → penugasan manual di SELA
-        this.hpTanpa = Object.keys(tanpa).map(k => ({ sf: k, nama: namaSf[k] || k, odps: tanpa[k] })).sort((a, b) => a.nama.localeCompare(b.nama));
+        // pop-up hanya untuk SF yang total rumahnya 5 atau kurang (dari maksimal 15); SF lain yang punya ODP kosong cukup info di pesan
+        const jml = {}; out.forEach(x => { jml[x[0]] = (jml[x[0]] || 0) + 1; });
+        this.hpTanpa = Object.keys(bySf).filter(k => (jml[k] || 0) <= DJP_HP_PER_ODP)
+          .map(k => ({ sf: k, nama: namaSf[k] || k, total: jml[k] || 0, odps: tanpa[k] || [] }))
+          .sort((a, b) => a.total - b.total || a.nama.localeCompare(b.nama));
+        const tanpaLain = Object.keys(tanpa).filter(k => (jml[k] || 0) > DJP_HP_PER_ODP).length;
         if (!out.length) throw new Error('Tidak ada homepass yang cocok dengan ODP di plan ini');
         // catat dulu ke spreadsheet (mengganti catatan lama SF yang dipilih ulang), baru unduh
         if (catat.length) {
@@ -859,13 +864,14 @@ function djpPlanData() {
         const ket = [dipakaiUlang ? `${dipakaiUlang} SF memakai rumah yang sudah tercatat` : '', dipilihBaru ? `${dipilihBaru} SF dipilihkan rumah ${ulang ? 'baru (pilih ulang)' : 'baru'}` : ''].filter(Boolean).join(', ');
         this._toast(`✅ File upload SELA: ${out.length} homepass (${ket})` + (parts > 1 ? ` · ${parts} file, maks. 1000 baris per file` : '') +
           (cadangan.length ? ` · ${cadangan.length} ODP memakai rumah cadangan (baru diplan atau baru dikunjungi, dipilih yang paling lama) karena rumahnya kurang` : '') +
-          (kurang.length ? ` · ${kurang.length} ODP kurang dari ${DJP_HP_PER_ODP} homepass: ${kurang.slice(0, 3).join(', ')}${kurang.length > 3 ? '…' : ''}` : ''), kurang.length ? 'error' : 'success', 9000);
+          (kurang.length ? ` · ${kurang.length} ODP kurang dari ${DJP_HP_PER_ODP} homepass: ${kurang.slice(0, 3).join(', ')}${kurang.length > 3 ? '…' : ''}` : '') +
+          (tanpaLain ? ` · ${tanpaLain} SF lain masih dapat lebih dari ${DJP_HP_PER_ODP} rumah, tetapi ada ODP-nya yang tidak dapat homepass` : ''), kurang.length ? 'error' : 'success', 12000);
       } catch (e) { this._toast('❌ ' + e.message, 'error', 7000); }
       this.hpExporting = false; this.hpStatus = '';
     },
 
     salinHpTanpa() {
-      const t = 'SF tanpa homepass (plan manual di SELA) – ' + this.viewTgl + '\n' + this.hpTanpa.map((x, i) => `${i + 1}. ${x.nama} (${x.sf}): ${x.odps.join(', ')}`).join('\n');
+      const t = 'SF dengan homepass 5 atau kurang (plan manual di SELA) – ' + this.viewTgl + '\n' + this.hpTanpa.map((x, i) => `${i + 1}. ${x.nama} (${x.sf}): ${x.total} rumah` + (x.odps.length ? ` · ODP tanpa homepass: ${x.odps.join(', ')}` : '')).join('\n');
       try { navigator.clipboard.writeText(t); this._toast('📋 Daftar disalin', 'success', 2500); } catch (e) {}
     },
 
