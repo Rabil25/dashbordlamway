@@ -801,6 +801,8 @@ function djpPlanData() {
           const sama = rec.length && [...recOdp].every(o => planOdp.has(o));   // ODP plan berubah → ada ODP tercatat yang tidak lagi di plan → pilih ulang
           if (!ulang && sama) {                      // unduh ulang → file sama persis
             rec.forEach(x => { pakai.add(x[1]); out.push([sf, x[1], tglTxt]); });
+            // ODP di plan yang tidak punya catatan rumah = tidak dapat homepass → tetap diperingatkan
+            list.forEach(r => { if (!recOdp.has(djpN(r.odp))) (tanpa[sf] = tanpa[sf] || []).push(r.odp); });
             dipakaiUlang++; continue;
           }
           dipilihBaru++;
