@@ -103,7 +103,16 @@ async function reportCollect(app, opts = {}) {
   const refTgl = bulan + '-' + String(refDay).padStart(2, '0');
   const weekStart = bulan + '-' + String(Math.max(refDay - 6, 1)).padStart(2, '0');
 
+  // 5SO: periode 1..hari acuan, dibanding hari yang sama bulan lalu
+  let so5 = null;
+  try {
+    const bp = +bulan.replace('-', ''), pv = prevPeriod(bulan), pp = +pv.replace('-', '');
+    const W = [bp * 100 + 1, bp * 100 + hari], W0 = [pp * 100 + 1, pp * 100 + Math.min(hari, daysInPeriod(pv))];
+    so5 = (await so5Collect(app, W, W0)).find(x => x.cluster === app.cluster) || null;
+  } catch (e) { so5 = null; }
+
   return {
+    so5,
     cluster: app.cluster, bulan, periode: periodLabel(bulan), days, hari, sisa, kabs,
     kpi: app.kpi, kab: app.kabBreakdown, outlook: app.outlookData,
     psDay, ioDay, prevMix,
@@ -422,6 +431,24 @@ function reportBuild(items, mode = 'cluster', CMP = null) {
       dataLabelPosition: 'outEnd', showTitle: true, title: `Funnel order · RE/IO ${k.reIO}% · PS/RE ${k.psRE}%`, showLegend: false,
       valAxisHidden: true, valGridLine: { style: 'none' }, catAxisOrientation: 'maxMin' }));
   insight(s, A.kpi);
+
+  // ── 3b. 5SO ──
+  if (D.so5) {
+    s = pres.addSlide({ masterName: 'KONTEN' });
+    title(s, 'Kerangka 5SO');
+    sub(s, `SF Registered, Active, Productive, DJP, dan ODP · 1–${D.hari} ${D.periode} dibanding periode yang sama bulan lalu`);
+    const r5 = so5Rows(D.so5);
+    const hd5 = ['Kerangka', 'Periode ini', 'Persen', 'Bulan lalu', 'Perubahan'];
+    s.addTable([hd5, ...r5].map((r, i) => r.map((c, j) => ({ text: c, options: {
+      bold: i === 0 || j === 0, color: i === 0 ? RP.muted : RP.ink, fill: { color: i === 0 ? RP.card : RP.white },
+      align: j === 0 ? 'left' : 'right', fontSize: i === 0 ? 9 : 10.5 } }))),
+      { x: 0.5, y: 1.25, w: 5.6, colW: [1.9, 1.25, 0.7, 1.05, 0.7], rowH: 0.36, fontFace: R_FONT, border: { type: 'solid', color: RP.line, pt: 0.5 }, margin: 0.05 });
+    const c5 = D.so5.cur;
+    s.addChart(pres.charts.BAR, [{ name: '5SO', labels: ['Registered', 'Active', 'Productive', 'Kunjungan DJP'], values: [c5.reg, c5.act, c5.prod, c5.djp] }],
+      chartBase({ x: 0.5, y: 3.55, w: 5.6, h: 1.6, barDir: 'bar', chartColors: [RP.brand], showValue: true, dataLabelPosition: 'outEnd',
+        showTitle: true, title: 'Jumlah SF per tahap', showLegend: false, valAxisHidden: true, valGridLine: { style: 'none' }, catAxisOrientation: 'maxMin' }));
+    insight(s, [so5Kalimat(D.so5), 'ODP dihitung dari data ODP terbaru, jadi tidak dibandingkan dengan bulan lalu.', `SF Productive = minimal ${D.so5.prodMin} PS dalam ${D.hari} hari (setara 10 PS per bulan).`]);
+  }
 
   // ── 4. Tren & D2D ──
   s = pres.addSlide({ masterName: 'KONTEN' });

@@ -95,7 +95,9 @@ async function cmpCollect(app, mode) {
     return { name, kabs, rows, sf, desa, tgtPS, plan, outlook: view.outlookData };
   });
 
-  return { mode, bulan, days, refDay, W, W0, label, label0, p2, hasDesa, clusters, sisa: Math.max(days - refDay, 0) };
+  let so5 = [];
+  try { so5 = await so5Collect(app, W, W0); } catch (e) { so5 = []; }
+  return { mode, bulan, days, refDay, W, W0, label, label0, p2, hasDesa, clusters, so5, sisa: Math.max(days - refDay, 0) };
 }
 
 // ================================================================
@@ -371,6 +373,21 @@ function cmpBuild(D, A) {
   s.addTable(trows, { x: 0.5, y: 1.2, w: 5.3, colW: [2.7, 1.3, 1.3], fontSize: 10.5, fontFace: R_FONT, color: RP.ink, rowH,
     border: { type: 'solid', color: RP.line, pt: 0.5 }, margin: 0.04 });
   insight(s, A.key, 6.0, 1.2, 3.5, 3.9, 'Kesimpulan');
+
+  // ── 2b. Kerangka 5SO ──
+  if (D.so5 && D.so5.length) {
+    s = pres.addSlide({ masterName: 'KONTEN' });
+    title(s, 'Kerangka 5SO per cluster');
+    sub(s, `${D.label} · persen dari SF Registered · perubahan dibanding ${D.label0}`);
+    const lbl = so5Rows(D.so5[0]).map(r => r[0]);
+    const rr = D.so5.map(so5Rows);
+    const t5 = [[{ text: 'Kerangka', options: hd('left') }, ...D.so5.flatMap(x => [{ text: x.cluster, options: hd() }, { text: 'Persen', options: hd() }, { text: 'Perubahan', options: hd() }])]];
+    lbl.forEach((l, i) => t5.push([{ text: l, options: { bold: true } }, ...rr.flatMap(r => [{ text: r[i][1], options: { align: 'right' } }, { text: r[i][2], options: { align: 'right' } },
+      { text: r[i][4], options: { align: 'right', color: /^\+/.test(r[i][4]) ? RP.green : /^-/.test(r[i][4]) ? RP.brand : RP.muted } }])]));
+    s.addTable(t5, { x: 0.5, y: 1.2, w: 9.0, colW: [2.1, ...D.so5.flatMap(() => [1.55, 0.8, 1.1])], fontSize: 10, fontFace: R_FONT, color: RP.ink, rowH: 0.34,
+      border: { type: 'solid', color: RP.line, pt: 0.5 }, margin: 0.04 });
+    insight(s, [...D.so5.map(so5Kalimat), 'SF Registered = SF berstatus ACTIVE di Update SF, termasuk teknisi. ODP dihitung dari data ODP terbaru.'], 0.5, 3.45, 9.0, 1.7, 'Catatan');
+  }
 
   // ── 3. Pencapaian & tren ──
   s = pres.addSlide({ masterName: 'KONTEN' });

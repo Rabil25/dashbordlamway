@@ -135,6 +135,7 @@ async function anCollect(app, mode) {
   const D = { mode, bulan, prev, days, refDay, sisa: Math.max(days - refDay, 0), W, W0, label, label0, trendM, djpM, availM, hasDesa,
     wDays: Math.round((dateOfYmd(W[1]) - dateOfYmd(W[0])) / 864e5) + 1, ents: [], katMap, allRows: all };
   ents.forEach((e, i) => D.ents.push(anEntity(app, D, e, i, all, visits, visCur, desaAll, katMap)));
+  try { const cls5 = [...new Set(ents.map(e => e.cl))]; D.so5 = (await so5Collect(app, W, W0)).filter(x => cls5.includes(x.cluster)); } catch (e) { D.so5 = []; }
   anDisiplin(D, planCur, realCur, katMap);
   return D;
 }
@@ -208,7 +209,7 @@ function anEntity(app, D, e, idx, all, visits, visCur, desaAll, katMap) {
   o.prod = AN.PROD.map(p => psW.filter(r => anProd(r[C.PRODUK_KAT]) === p).length);
   o.agency = anP(psW.filter(r => /AGENCY/.test(anN(r[C.CHANNEL2]))).length, psW.length);
   o.sp20 = anP(psW.filter(r => String(r[C.SPEED] || '').trim() === '20').length, psW.length);
-  o.ihReg = anP(o.prod[1], psW.length); o.tselOne = anP(o.prod[0], psW.length);
+  o.ihReg = anP(o.prod[1], psW.length); o.hwa = anP(o.prod[3], psW.length); o.hwaN = o.prod[3]; o.tselOne = anP(o.prod[0], psW.length);
 
   // ARPU (rata-rata harga paket semua order) — tertimbang jumlah order per desa
   { let aS = 0, aN = 0; desaAll.filter(d => inK(d.kab)).forEach(d => { const a = app.arpuOf ? app.arpuOf(d.kec, d.desa) : null; if (a && a.arpu) { aS += a.arpu * a.n; aN += a.n; } });
@@ -562,11 +563,34 @@ async function anBuild(D, S, B) {
     const pc = AN.PROD.filter((p, i) => sum(E.map(e => e.prod[i])) > 0), pi = pc.map(p => AN.PROD.indexOf(p));
     donutPair(s, 8.84, 1.12, 4.09, 3.05, 'Mix Produk PS', pc, pi.map(i => AN.PROD_C[i]), e => pi.map(i => e.prod[i]));
     const tl = [['Rata-rata harga paket (ARPU)', anJoin(E.map(e => e.arpu ? 'Rp' + Math.round(e.arpu / 1000) + ' ribu' : '–')), 'dari semua order Februari sampai sekarang', DARK], ['PS paket 20 Mbps', anJoin(E.map(e => anPs(e.sp20))), 'porsi dari seluruh PS', DARK],
-      ['Order batal per 100 IO', anJoin(E.map(e => anD(e.cancelPer100))), 'jumlah batal: ' + anJoin(E.map(e => e.coh[1])), RED], ['PS IndiHome Reguler', anJoin(E.map(e => anPs(e.ihReg))), 'porsi dari seluruh PS; tagihan bulanan lebih tinggi', AMB]];
-    tl.forEach((v, i) => tile(s, 0.4 + (i % 2) * 3.2, 4.32 + Math.floor(i / 2) * 1.36, 3.08, 1.26, ...v));
+      ['Order batal per 100 IO', anJoin(E.map(e => anD(e.cancelPer100))), 'jumlah batal: ' + anJoin(E.map(e => e.coh[1])), RED], ['PS IndiHome Reguler', anJoin(E.map(e => anPs(e.ihReg))), 'porsi dari seluruh PS; tagihan bulanan lebih tinggi', AMB],
+      ['PS HWA', anJoin(E.map(e => anPs(e.hwa))), 'porsi dari seluruh PS; jumlah: ' + anJoin(E.map(e => e.hwaN)), DARK]];
+    tl.forEach((v, i) => tile(s, 0.4 + (i % 3) * 2.15, 4.32 + Math.floor(i / 3) * 1.36, 2.05, 1.26, ...v));
     tx(s, 'Urutan angka di kotak: ' + names.join(' / '), { x: 0.4, y: 6.98, w: 6.3, h: 0.14, fontSize: 7, color: GREY, italic: true });
     syl(s, 6.92, 4.32, 6.01, 2.68, S.funnel);
     foot(s);
+  }
+
+  // ── 3a. KERANGKA 5SO ──
+  if (D.so5 && D.so5.length) {
+    const s = pres.addSlide({ masterName: 'AN' });
+    head(s, 'KERANGKA 5SO', `SF Registered, SF Active, SF Productive, kunjungan DJP, dan ODP port tersedia · ${D.label} dibanding ${D.label0}`);
+    const hs = { bold: true, color: 'FFFFFF', fill: { color: RED }, align: 'center', fontSize: 9.5 };
+    const t5 = [[{ text: 'Kerangka', options: { ...hs, align: 'left' } }, ...D.so5.flatMap(x => [{ text: x.cluster, options: hs }, { text: 'Persen', options: hs }, { text: 'Bulan lalu', options: hs }, { text: 'Perubahan', options: hs }])]];
+    const rr = D.so5.map(so5Rows);
+    rr[0].forEach((r0, i) => t5.push([{ text: r0[0], options: { bold: true } }, ...rr.flatMap(r => [r[i][1], r[i][2], r[i][3], r[i][4]].map((v, j) => ({ text: v, options: { align: 'right',
+      color: j === 3 ? (/^\+/.test(v) ? GRN : /^-/.test(v) ? RED : GREY) : DARK, bold: j === 0 } })))]));
+    card(s, 0.4, 1.12, 12.53, 3.0);
+    s.addTable(t5, { x: 0.55, y: 1.27, w: 12.23, colW: [2.43, ...D.so5.flatMap(() => [1.85, 0.75, 1.55, 0.75].map(c => c * (9.8 / (4.9 * D.so5.length))))], fontSize: 10, fontFace: F, color: DARK,
+      rowH: 0.42, border: { type: 'solid', color: 'E3E3E3', pt: 0.5 }, margin: 0.05 });
+    card(s, 0.4, 4.3, 6.15, 2.7, 'Jumlah SF per tahap');
+    bar(s, ['Registered', 'Active', 'Productive', 'Kunjungan DJP'], D.so5.map(x => ({ name: x.cluster, values: [x.cur.reg, x.cur.act, x.cur.prod, x.cur.djp] })),
+      { x: 0.5, y: 4.7, w: 5.95, h: 2.25, showTitle: false, chartColors: cols });
+    syl(s, 6.78, 4.3, 6.15, 2.7, [
+      'SF yang terdaftar harus aktif membuat order, lalu menjadi produktif. Kunjungan DJP dan ODP yang masih punya port menunjukkan apakah SF punya wilayah untuk dijual.',
+      D.so5.map(so5Kalimat).join(' '),
+      'Kejar celah terbesar dulu: SF yang belum aktif diarahkan ke desa dengan ODP port tersedia; SF aktif yang belum produktif dikawal sampai order menjadi PS. SF Registered termasuk teknisi; SF Productive = minimal ' + D.so5[0].prodMin + ' PS di periode ini (setara 10 PS per bulan).']);
+    foot(s, ' • 5SO: Update SF (status ACTIVE), Monitoring HH, DJP_Realisasi_Homepass, data ODP terbaru');
   }
 
   // ── 3b. KENDALA ORDER ──
