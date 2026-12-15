@@ -141,6 +141,7 @@ function reportAnalyze(D) {
       (drr > 0 ? `(${needDrr > drr ? 'naik ' + Math.round((needDrr / drr - 1) * 100) + '%' : 'sudah tercapai dengan DRR sekarang'}).` : '.'));
   }
   if (k.momPSvsLast != null) A.kpi.push(`Dibanding periode sama bulan lalu: PS ${sgn(k.momPSvsLast)}, IO ${sgn(k.momIOvsLast)}.`);
+  if (k.noHwa && k.noHwa.momPS != null) A.kpi.push(`Tanpa HWA: PS ${fmtN(k.noHwa.ps)} (${sgn(k.noHwa.momPS)} dibanding periode sama bulan lalu), IO ${fmtN(k.noHwa.io)} (${sgn(k.noHwa.momIO)}).`);
   if (k.io > 0) {
     const weak = reIO < psRE ? `IO→RE (${fmt1(reIO)}%)` : `RE→PS (${fmt1(psRE)}%)`;
     A.kpi.push(`Konversi terlemah di tahap ${weak}; fokus perbaikan di sini memberi dampak terbesar.`);
@@ -407,14 +408,15 @@ function reportBuild(items, mode = 'cluster', CMP = null) {
   s = pres.addSlide({ masterName: 'KONTEN' });
   title(s, 'Ringkasan KPI');
   sub(s, `Hari ke-${D.hari} dari ${D.days} · ${D.sisa} hari tersisa`);
-  const rowsK = [['', 'Aktual', 'Target', 'Ach', 'vs bln lalu'],
-    ['IO', fmtN(k.io), fmtN(k.tgtIO), fmtPct(k.momIO), sgn(k.momIOvsLast)],
-    ['RE', fmtN(k.re), fmtN(k.tgtRE), fmtPct(k.momRE), sgn(k.momREvsLast)],
-    ['PS', fmtN(k.ps), fmtN(k.tgtPS), fmtPct(k.momPS), sgn(k.momPSvsLast)]];
+  const nh = k.noHwa || {};   // tanpa HWA
+  const rowsK = [['', 'Aktual', 'Target', 'Ach', 'vs bln lalu', 'Tanpa HWA', 'vs bln lalu'],
+    ['IO', fmtN(k.io), fmtN(k.tgtIO), fmtPct(k.momIO), sgn(k.momIOvsLast), fmtN(nh.io || 0), sgn(nh.momIO)],
+    ['RE', fmtN(k.re), fmtN(k.tgtRE), fmtPct(k.momRE), sgn(k.momREvsLast), fmtN(nh.re || 0), sgn(nh.momRE)],
+    ['PS', fmtN(k.ps), fmtN(k.tgtPS), fmtPct(k.momPS), sgn(k.momPSvsLast), fmtN(nh.ps || 0), sgn(nh.momPS)]];
   s.addTable(rowsK.map((r, i) => r.map((c, j) => ({ text: c, options: {
     bold: i === 0 || j === 0, color: i === 0 ? RP.muted : RP.ink, fill: { color: i === 0 ? RP.card : RP.white },
-    align: j === 0 ? 'left' : 'right', fontSize: i === 0 ? 10 : 13 } }))),
-    { x: 0.5, y: 1.25, w: 5.6, colW: [0.8, 1.2, 1.2, 1.1, 1.3], rowH: 0.36, fontFace: R_FONT, border: { type: 'solid', color: RP.line, pt: 0.5 }, margin: 0.06 });
+    align: j === 0 ? 'left' : 'right', fontSize: i === 0 ? 9 : 12 } }))),
+    { x: 0.5, y: 1.25, w: 5.6, colW: [0.5, 0.8, 0.8, 0.7, 0.95, 0.9, 0.95], rowH: 0.36, fontFace: R_FONT, border: { type: 'solid', color: RP.line, pt: 0.5 }, margin: 0.06 });
   s.addChart(pres.charts.BAR, [{ name: 'Funnel', labels: ['IO', 'RE', 'PS'], values: [k.io, k.re, k.ps] }],
     chartBase({ x: 0.5, y: 2.85, w: 5.6, h: 2.25, barDir: 'bar', chartColors: ['E8A08F', 'D96A50', RP.brand], showValue: true,
       dataLabelPosition: 'outEnd', showTitle: true, title: `Funnel order · RE/IO ${k.reIO}% · PS/RE ${k.psRE}%`, showLegend: false,

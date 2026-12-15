@@ -103,13 +103,16 @@ async function cmpCollect(app, mode) {
 // ================================================================
 function cmpMetrics(D, cl, W) {
   const inW = n => n >= W[0] && n <= W[1];
-  const m = { io: 0, re: 0, ps: 0, coh: 0, cohPS: 0, cohCancel: 0, cohPend: 0, cg: { lokasi: 0, jaringan: 0, pelanggan: 0, lain: 0 },
+  const m = { io: 0, re: 0, ps: 0, ioX: 0, psX: 0, coh: 0, cohPS: 0, cohCancel: 0, cohPend: 0, cg: { lokasi: 0, jaringan: 0, pelanggan: 0, lain: 0 },
     ch: {}, pr: {}, daily: {}, sf: {} };
   cl.rows.forEach(r => {
     const dIO = ymdNum(r[C.DATE_IO]), dRE = ymdNum(r[C.DATE_RE]), dPS = ymdNum(r[C.DATE_PS]);
     const vIO = (r[C.VAL_IO] || '').toString().trim(), vRE = (r[C.VAL_RE] || '').toString().trim(), vPS = (r[C.VAL_PS] || '').toString().trim();
     const code = (r[C.CODE_SF] || '').toString().trim();
+    const hwa = N(r[C.PRODUK_KAT]) === 'HWA';   // angka tanpa HWA
     if (inW(dRE) && vRE) m.re++;
+    if (inW(dPS) && vPS && !hwa) m.psX++;
+    if (inW(dIO) && vIO && !hwa) m.ioX++;
     if (inW(dPS) && vPS) { m.ps++; m.daily[dPS] = (m.daily[dPS] || 0) + 1; if (code) (m.sf[code] = m.sf[code] || { io: 0, ps: 0 }).ps++; }
     if (inW(dIO) && vIO) {
       m.io++;
@@ -219,7 +222,7 @@ function cmpAnalyze(D) {
     const need = D.mode === 'bulanan' && D.sisa > 0 && cl.tgtPS > cur.ps ? (cl.tgtPS - cur.ps) / D.sisa : 0;
     const chg = (a, b) => b ? Math.round((a - b) / b * 100) : null;
     return { name: cl.name, cl, cur, prev, djp, basis, tgtW, ach, timePct, drr, proj, projPct, need,
-      dIO: chg(cur.io, prev.io), dPS: chg(cur.ps, prev.ps) };
+      dIO: chg(cur.io, prev.io), dPS: chg(cur.ps, prev.ps), dIOX: chg(cur.ioX, prev.ioX), dPSX: chg(cur.psX, prev.psX) };
   });
   const [a, b] = res;
   const r0 = x => x == null ? null : Math.round(x);
@@ -231,6 +234,9 @@ function cmpAnalyze(D) {
     ['Ach PS', x => x.ach, v => fmtPct(r0(v))],
     ...(D.mode === 'bulanan' ? [['Proyeksi akhir bulan', x => x.projPct, v => fmtPct(r0(v))]] : []),
     ['IO', x => x.cur.io, fmtN],
+    // tanpa HWA: angka + perubahan dibanding periode pembanding (kolom ke-5 = teks tampilan)
+    [`PS tanpa HWA (vs ${D.mode === 'bulanan' ? 'bln lalu' : 'minggu lalu'})`, x => x.cur.psX, fmtN, undefined, x => `${fmtN(x.cur.psX)} (${sgn(x.dPSX)})`],
+    [`IO tanpa HWA (vs ${D.mode === 'bulanan' ? 'bln lalu' : 'minggu lalu'})`, x => x.cur.ioX, fmtN, undefined, x => `${fmtN(x.cur.ioX)} (${sgn(x.dIOX)})`],
     [D.mode === 'bulanan' ? 'PS vs periode sama bln lalu' : 'PS vs minggu lalu', x => x.dPS, v => sgn(v)],
     ['Konversi order selesai', x => x.cur.conv, v => v == null ? '–' : fmt1(v) + '%'],
     ['Batal per 100 IO', x => x.cur.cancelPer100, v => v == null ? '–' : fmt1(v), 'low'],
@@ -240,11 +246,11 @@ function cmpAnalyze(D) {
     ['Desa DJP Prioritas/Strategis', x => x.djp.goodShare, v => v == null ? '–' : fmtPct(r0(v))],
     ...(D.hasDesa ? [['IO dari wilayah basis', x => x.basis?.share, v => v == null ? '–' : fmtPct(r0(v)), 'none']] : []),
   ];
-  const table = IND.map(([label, f, fmt, dir]) => {
+  const table = IND.map(([label, f, fmt, dir, teks]) => {
     const va = f(a), vb = f(b);
     let win = -1;
     if (dir !== 'none' && va != null && vb != null && Math.abs(va - vb) > 1e-9) win = dir === 'low' ? (va < vb ? 0 : 1) : (va > vb ? 0 : 1);
-    return { label, vals: [fmt(va), fmt(vb)], win };
+    return { label, vals: teks ? [teks(a), teks(b)] : [fmt(va), fmt(vb)], win };
   });
   const wins = [0, 1].map(i => table.filter(t => t.win === i).length);
 
