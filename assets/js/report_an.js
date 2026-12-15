@@ -584,7 +584,7 @@ async function anBuild(D, S, B) {
     s.addTable(t5, { x: 0.55, y: 1.27, w: 12.23, colW: [2.43, ...D.so5.flatMap(() => [1.85, 0.75, 1.55, 0.75].map(c => c * (9.8 / (4.9 * D.so5.length))))], fontSize: 10, fontFace: F, color: DARK,
       rowH: 0.42, border: { type: 'solid', color: 'E3E3E3', pt: 0.5 }, margin: 0.05 });
     card(s, 0.4, 4.3, 6.15, 2.7, 'Jumlah SF per tahap');
-    bar(s, ['Registered', 'Active', 'Productive', 'Kunjungan DJP'], D.so5.map(x => ({ name: x.cluster, values: [x.cur.reg, x.cur.act, x.cur.prod, x.cur.djp] })),
+    bar(s, ['Registered', 'Active', 'Productive', 'Ada kunjungan DJP'], D.so5.map(x => ({ name: x.cluster, values: [x.cur.reg, x.cur.act, x.cur.prod, x.djp.sf] })),
       { x: 0.5, y: 4.7, w: 5.95, h: 2.25, showTitle: false, chartColors: cols });
     syl(s, 6.78, 4.3, 6.15, 2.7, [
       'SF yang terdaftar harus aktif membuat order, lalu menjadi produktif. Kunjungan DJP dan ODP yang masih punya port menunjukkan apakah SF punya wilayah untuk dijual.',

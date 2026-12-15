@@ -4,9 +4,9 @@
 //  • SF Registered : SF berstatus ACTIVE di Update SF (teknisi ikut dihitung), cluster dari TL-nya
 //  • SF Active     : SF Registered dengan minimal 1 IO di periode
 //  • SF Productive : SF Registered dengan PS ≥ 10 per bulan (diskalakan ke panjang periode)
-//  • DJP           : SF Registered yang punya homepass divisit di periode, beserta jumlah titiknya
+//  • DJP           : homepass yang diplan di periode dan sudah divisit (tanpa pembanding bulan lalu)
 //  • ODP           : ODP dengan port tersedia minimal 1 di kabupaten cluster
-//  Pembanding: periode yang sama di bulan lalu.
+//  Pembanding (SF Active/Productive): periode yang sama di bulan lalu.
 // ════════════════════════════════════════════════════════════════
 
 const SO5_TL_CLUSTER = (typeof PROG_TL_CLUSTER !== 'undefined') ? PROG_TL_CLUSTER
@@ -31,8 +31,9 @@ function so5Roster(sfMaster) {
 // W = [ymdAwal, ymdAkhir] periode ini; W0 = periode pembanding (bulan lalu)
 async function so5Collect(app, W, W0) {
   const auth = { headers: { Authorization: 'Bearer ' + (app.sessionToken || localStorage.getItem('wok_token') || '') } };
-  const visit = async w => { try { const d = await fetch(`/api/data?type=djp_hp_visit_sf&awal=${so5Iso(w[0])}&akhir=${so5Iso(w[1])}`, auth).then(r => r.json()); return (d && d.ok && d.data) || {}; } catch (e) { return {}; } };
-  const [v1, v0] = await Promise.all([visit(W), visit(W0)]);
+  let hp = {};
+  try { const d = await fetch(`/api/data?type=djp_hp_visit_sf&awal=${so5Iso(W[0])}&akhir=${so5Iso(W[1])}`, { ...auth, cache: 'no-store' }).then(r => r.json()); if (d && d.ok) hp = d; } catch (e) {}
+  const v1 = hp.data || {}, pl = hp.plan || {}, ht = hp.hit || {};
 
   // order unik (bulan ini + bulan lalu sudah ada di allRows)
   const seen = new Set(), rows = [];
@@ -63,15 +64,15 @@ async function so5Collect(app, W, W0) {
   const roster = so5Roster(app.sfMaster);
   return Object.keys(CLUSTER).map(cl => {
     const codes = roster[cl] || [], kabs = (CLUSTER[cl].kab || []).map(k => k.toUpperCase());
-    const hit = (m, v, w) => ({
+    const sumOf = o => codes.reduce((t, c) => t + (o[c] || 0), 0);
+    const hit = (m, w) => ({
       reg: codes.length,
       act: codes.filter(c => (m[c] || {}).io > 0).length,
       prod: codes.filter(c => (m[c] || {}).ps >= prodMin(w)).length,
-      djp: codes.filter(c => (v[c] || 0) > 0).length,
-      titik: codes.reduce((t, c) => t + (v[c] || 0), 0),
     });
     const odpCl = odp.filter(o => kabs.includes(String(o.kab || '').toUpperCase()));
-    return { cluster: cl, cur: hit(m1, v1, W), prev: hit(m0, v0, W0), prodMin: prodMin(W),
+    return { cluster: cl, cur: hit(m1, W), prev: hit(m0, W0), prodMin: prodMin(W),
+      djp: { sf: codes.filter(c => (v1[c] || 0) > 0).length, plan: sumOf(pl), hit: sumOf(ht), visit: sumOf(v1) },
       odp: odpCl.filter(o => (+o.avai || 0) >= 1).length, odpTotal: odpCl.length };
   });
 }
@@ -86,7 +87,7 @@ function so5Rows(x) {
     ['SF Registered', n(c.reg), '100%', n(p.reg), chg(c.reg, p.reg)],
     ['SF Active (minimal 1 IO)', n(c.act), pct(c.act, c.reg), n(p.act), chg(c.act, p.act)],
     [`SF Productive (minimal ${x.prodMin} PS)`, n(c.prod), pct(c.prod, c.reg), n(p.prod), chg(c.prod, p.prod)],
-    ['SF dengan kunjungan DJP', n(c.djp) + ' SF · ' + n(c.titik) + ' titik', pct(c.djp, c.reg), n(p.djp) + ' SF · ' + n(p.titik) + ' titik', chg(c.titik, p.titik)],
+    ['Homepass DJP divisit dari yang diplan', n(x.djp.hit) + ' dari ' + n(x.djp.plan), pct(x.djp.hit, x.djp.plan), '–', '–'],
     ['ODP port tersedia', n(x.odp) + ' dari ' + n(x.odpTotal), pct(x.odp, x.odpTotal), '–', '–'],
   ];
 }
@@ -94,8 +95,8 @@ function so5Rows(x) {
 // Kalimat analisa: celah terbesar di antara SO
 function so5Kalimat(x) {
   const c = x.cur, pct = (a, b) => b ? Math.round(a / b * 100) : 0;
-  const t = [`${x.cluster}: ${c.reg} SF terdaftar, ${c.act} aktif (${pct(c.act, c.reg)}%), ${c.prod} produktif (${pct(c.prod, c.reg)}%), ${c.djp} SF melakukan kunjungan DJP (${c.titik} titik).`];
-  const gap = [['SF terdaftar belum aktif', c.reg - c.act], ['SF aktif belum produktif', c.act - c.prod], ['SF tanpa kunjungan DJP', c.reg - c.djp]].sort((a, b) => b[1] - a[1])[0];
+  const t = [`${x.cluster}: ${c.reg} SF terdaftar, ${c.act} aktif (${pct(c.act, c.reg)}%), ${c.prod} produktif (${pct(c.prod, c.reg)}%), ${x.djp.hit} dari ${x.djp.plan} homepass DJP yang diplan sudah divisit (${pct(x.djp.hit, x.djp.plan)}%).`];
+  const gap = [['SF terdaftar belum aktif', c.reg - c.act], ['SF aktif belum produktif', c.act - c.prod], ['SF tanpa kunjungan DJP', c.reg - x.djp.sf]].sort((a, b) => b[1] - a[1])[0];
   if (gap[1] > 0) t.push(`Celah terbesar: ${gap[1]} ${gap[0]}.`);
   return t.join(' ');
 }

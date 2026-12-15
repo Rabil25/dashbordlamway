@@ -444,7 +444,7 @@ function reportBuild(items, mode = 'cluster', CMP = null) {
       align: j === 0 ? 'left' : 'right', fontSize: i === 0 ? 9 : 10.5 } }))),
       { x: 0.5, y: 1.25, w: 5.6, colW: [1.9, 1.25, 0.7, 1.05, 0.7], rowH: 0.36, fontFace: R_FONT, border: { type: 'solid', color: RP.line, pt: 0.5 }, margin: 0.05 });
     const c5 = D.so5.cur;
-    s.addChart(pres.charts.BAR, [{ name: '5SO', labels: ['Registered', 'Active', 'Productive', 'Kunjungan DJP'], values: [c5.reg, c5.act, c5.prod, c5.djp] }],
+    s.addChart(pres.charts.BAR, [{ name: '5SO', labels: ['Registered', 'Active', 'Productive', 'Ada kunjungan DJP'], values: [c5.reg, c5.act, c5.prod, D.so5.djp.sf] }],
       chartBase({ x: 0.5, y: 3.55, w: 5.6, h: 1.6, barDir: 'bar', chartColors: [RP.brand], showValue: true, dataLabelPosition: 'outEnd',
         showTitle: true, title: 'Jumlah SF per tahap', showLegend: false, valAxisHidden: true, valGridLine: { style: 'none' }, catAxisOrientation: 'maxMin' }));
     insight(s, [so5Kalimat(D.so5), 'ODP dihitung dari data ODP terbaru, jadi tidak dibandingkan dengan bulan lalu.', `SF Productive = minimal ${D.so5.prodMin} PS dalam ${D.hari} hari (setara 10 PS per bulan).`]);
