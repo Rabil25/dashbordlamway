@@ -235,8 +235,8 @@ function cmpAnalyze(D) {
     ...(D.mode === 'bulanan' ? [['Proyeksi akhir bulan', x => x.projPct, v => fmtPct(r0(v))]] : []),
     ['IO', x => x.cur.io, fmtN],
     // tanpa HWA: angka + perubahan dibanding periode pembanding (kolom ke-5 = teks tampilan)
-    [`PS tanpa HWA (vs ${D.mode === 'bulanan' ? 'bln lalu' : 'minggu lalu'})`, x => x.cur.psX, fmtN, undefined, x => `${fmtN(x.cur.psX)} (${sgn(x.dPSX)})`],
-    [`IO tanpa HWA (vs ${D.mode === 'bulanan' ? 'bln lalu' : 'minggu lalu'})`, x => x.cur.ioX, fmtN, undefined, x => `${fmtN(x.cur.ioX)} (${sgn(x.dIOX)})`],
+    [`PS tanpa HWA (vs ${D.mode === 'bulanan' ? 'bulan lalu' : 'minggu lalu'})`, x => x.cur.psX, fmtN, undefined, x => `${fmtN(x.cur.psX)} (${sgn(x.dPSX)})`],
+    [`IO tanpa HWA (vs ${D.mode === 'bulanan' ? 'bulan lalu' : 'minggu lalu'})`, x => x.cur.ioX, fmtN, undefined, x => `${fmtN(x.cur.ioX)} (${sgn(x.dIOX)})`],
     [D.mode === 'bulanan' ? 'PS vs periode sama bln lalu' : 'PS vs minggu lalu', x => x.dPS, v => sgn(v)],
     ['Konversi order selesai', x => x.cur.conv, v => v == null ? '–' : fmt1(v) + '%'],
     ['Batal per 100 IO', x => x.cur.cancelPer100, v => v == null ? '–' : fmt1(v), 'low'],

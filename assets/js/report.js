@@ -409,7 +409,7 @@ function reportBuild(items, mode = 'cluster', CMP = null) {
   title(s, 'Ringkasan KPI');
   sub(s, `Hari ke-${D.hari} dari ${D.days} · ${D.sisa} hari tersisa`);
   const nh = k.noHwa || {};   // tanpa HWA
-  const rowsK = [['', 'Aktual', 'Target', 'Ach', 'vs bln lalu', 'Tanpa HWA', 'vs bln lalu'],
+  const rowsK = [['', 'Aktual', 'Target', 'Capaian', 'vs bulan lalu', 'Tanpa HWA', 'vs bulan lalu'],
     ['IO', fmtN(k.io), fmtN(k.tgtIO), fmtPct(k.momIO), sgn(k.momIOvsLast), fmtN(nh.io || 0), sgn(nh.momIO)],
     ['RE', fmtN(k.re), fmtN(k.tgtRE), fmtPct(k.momRE), sgn(k.momREvsLast), fmtN(nh.re || 0), sgn(nh.momRE)],
     ['PS', fmtN(k.ps), fmtN(k.tgtPS), fmtPct(k.momPS), sgn(k.momPSvsLast), fmtN(nh.ps || 0), sgn(nh.momPS)]];
