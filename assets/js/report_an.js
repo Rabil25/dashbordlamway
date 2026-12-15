@@ -589,7 +589,7 @@ async function anBuild(D, S, B) {
     syl(s, 6.78, 4.3, 6.15, 2.7, [
       'SF yang terdaftar harus aktif membuat order, lalu menjadi produktif. Kunjungan DJP dan ODP yang masih punya port menunjukkan apakah SF punya wilayah untuk dijual.',
       D.so5.map(so5Kalimat).join(' '),
-      'Kejar celah terbesar dulu: SF yang belum aktif diarahkan ke desa dengan ODP port tersedia; SF aktif yang belum produktif dikawal sampai order menjadi PS. SF Registered termasuk teknisi; SF Productive = minimal ' + D.so5[0].prodMin + ' PS di periode ini (setara 10 PS per bulan).']);
+      'Kejar celah terbesar dulu: SF yang belum aktif diarahkan ke desa dengan ODP port tersedia; SF aktif yang belum produktif dikawal sampai order menjadi PS. SF Registered termasuk teknisi; SF Productive = minimal ' + D.so5[0].prodMin + ' PS di periode ini.']);
     foot(s, ' • 5SO: Update SF (status ACTIVE), Monitoring HH, DJP_Realisasi_Homepass, data ODP terbaru');
   }
 

@@ -3,7 +3,7 @@
 //  Dipakai PPT Laporan, Perbandingan, dan Analisa (tidak untuk ADO).
 //  • SF Registered : SF berstatus ACTIVE di Update SF (teknisi ikut dihitung), cluster dari TL-nya
 //  • SF Active     : SF Registered dengan minimal 1 IO di periode
-//  • SF Productive : SF Registered dengan PS ≥ 10 per bulan (diskalakan ke panjang periode)
+//  • SF Productive : SF Registered dengan minimal 10 PS di periode
 //  • DJP           : homepass yang diplan di periode dan sudah divisit (tanpa pembanding bulan lalu)
 //  • ODP           : ODP dengan port tersedia minimal 1 di kabupaten cluster
 //  Pembanding (SF Active/Productive): periode yang sama di bulan lalu.
@@ -55,7 +55,7 @@ async function so5Collect(app, W, W0) {
   };
   const m1 = per(W), m0 = per(W0);
   const hari = w => Math.round((new Date(so5Iso(w[1])) - new Date(so5Iso(w[0]))) / 864e5) + 1;
-  const prodMin = w => Math.max(1, Math.round(10 * hari(w) / 30));
+  const prodMin = () => 10;   // SF Productive = minimal 10 PS di periode (tidak dibagi rata per hari)
 
   // ODP port tersedia per cluster (data ODP terbaru; tidak ada data historis → bulan lalu tidak dibandingkan)
   let odp = [];
