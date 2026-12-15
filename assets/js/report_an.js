@@ -771,7 +771,8 @@ async function exportAnalisaPPT(app, mode) {
   const S = anAnalyze(D);
   let B = null; try { if (typeof wlBizAnalysis === 'function') B = await wlBizAnalysis(app, D, D.ents); } catch (e) { console.error(e); }
   const pres = await anBuild(D, S, B);
-  const tgl = typeof localYMD === 'function' ? localYMD(new Date()) : new Date().toISOString().slice(0, 10);
+  // nama file memakai tanggal acuan data (tanggal akhir di filter), bukan tanggal unduh
+  const tgl = (app.cfg && app.cfg.bulan ? app.cfg.bulan + '-' + String(Math.min(app.hariAcuan || app.hariBerjalan || 1, daysInPeriod(app.cfg.bulan))).padStart(2, '0') : localYMD(new Date()));
   const tag = { mingguan: 'Mingguan-LB-vs-WK', bulanan: 'Bulanan-LB-vs-WK', cluster: 'Cluster-' + app.cluster.replace(/\s+/g, ''), all: 'Semua-Kabupaten' }[mode] || mode;
   const name = `Analisa-PS-${tag}-${tgl}.pptx`;
   await pres.writeFile({ fileName: name });

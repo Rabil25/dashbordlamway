@@ -665,7 +665,8 @@ async function exportWeeklyPPT(app, mode = 'cluster') {
   await loadPptLib();
   const items = await reportItems(app, mode);
   const pres = reportBuild(items, mode, mode === 'all' ? reportCompare(items) : null);
-  const tgl = typeof localYMD === 'function' ? localYMD(new Date()) : new Date().toISOString().slice(0, 10);
+  // nama file memakai tanggal acuan data (tanggal akhir di filter), bukan tanggal unduh
+  const tgl = (app.cfg && app.cfg.bulan ? app.cfg.bulan + '-' + String(Math.min(app.hariAcuan || app.hariBerjalan || 1, daysInPeriod(app.cfg.bulan))).padStart(2, '0') : localYMD(new Date()));
   const who = mode === 'all' ? 'WOK-LampungBarat-WayKanan' : items[0].D.cluster.replace(/\s+/g, '');
   const name = `Review-Mingguan-${who}-${tgl}.pptx`;
   await pres.writeFile({ fileName: name });

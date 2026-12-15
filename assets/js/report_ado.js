@@ -185,7 +185,7 @@ async function exportAdoPPT(app) {
   await loadPptLib();
   const X = await adoCollect(app);
   const pres = adoBuild(X);
-  const name = `ADO-${X.D.cluster.replace(/\s+/g, '')}-${localYMD(new Date())}.pptx`;
+  const name = `ADO-${X.D.cluster.replace(/\s+/g, '')}-${(app.cfg && app.cfg.bulan ? app.cfg.bulan + '-' + String(Math.min(app.hariAcuan || app.hariBerjalan || 1, daysInPeriod(app.cfg.bulan))).padStart(2, '0') : localYMD(new Date()))}.pptx`;
   await pres.writeFile({ fileName: name });
   return name;
 }
