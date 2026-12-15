@@ -1063,7 +1063,8 @@ function djpRealData() {
       const text = await file.text(), lines = text.split(/\r?\n/).filter(l => l.trim());
       if (!lines.length) return [];
       const first = lines[0].replace(/^\uFEFF/, '');
-      const sep = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+      // pemisah kolom: pilih yang paling banyak muncul di baris judul (tab, |, ;, atau ,). File Detail DJP terbaru memakai |
+      const sep = ['\t', '|', ';', ','].reduce((best, d) => first.split(d).length > first.split(best).length ? d : best, ',');
       // Pemecah baris CSV yang paham tanda kutip: koma di dalam "…" (mis. angka "2,490,923" dari Excel) bukan pemisah kolom
       const split = l => {
         if (l.indexOf('"') < 0) return l.split(sep).map(x => x.trim());
