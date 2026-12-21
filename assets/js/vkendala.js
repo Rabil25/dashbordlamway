@@ -146,6 +146,7 @@ function vkendalaData() {
     },
 
     // ── Tampilan ──
+    warnaTl(o) { return { 'Sudah diminta cek ke teknisi': '#ea580c', 'Valid kendala': '#15803d', 'Tidak valid, bisa dipasang': '#b91c1c' }[o.TL_STATUS] || '#9ca3af'; },
     kunci(o) { return Object.keys(VK_REK).find(k => VK_REK[k] === o.REKOMENDASI) || 'BUKAN'; },
     get stoList() { return [...new Set(this.rows.map(o => o.STO).filter(Boolean))].sort(); },
     get blnList() { return [...new Set(this.rows.map(o => o.BULAN_ORDER).filter(Boolean))]; },
@@ -157,8 +158,9 @@ function vkendalaData() {
       n.diminta = perlu.filter(o => o.TL_STATUS === VK_STATUS[0]).length;
       n.valid = perlu.filter(o => o.TL_STATUS === VK_STATUS[1]).length;
       n.tidak = perlu.filter(o => o.TL_STATUS === VK_STATUS[2]).length;
-      const sto = {}; perlu.forEach(o => { const s = sto[o.STO] = sto[o.STO] || { n: 0, belum: 0 }; s.n++; if (!o.TL_STATUS) s.belum++; });
-      n.sto = Object.entries(sto).sort((a, b) => b[1].n - a[1].n);
+      const sto = {}; perlu.forEach(o => { const s = sto[o.STO] = sto[o.STO] || { n: 0, belum: 0, diminta: 0, selesai: 0 }; s.n++;
+        if (!o.TL_STATUS) s.belum++; else if (o.TL_STATUS === VK_STATUS[0]) s.diminta++; else s.selesai++; });
+      n.sto = Object.entries(sto).sort((a, b) => b[1].belum - a[1].belum || b[1].n - a[1].n);
       return n;
     },
     get tampil() {
