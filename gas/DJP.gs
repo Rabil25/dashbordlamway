@@ -133,6 +133,9 @@ function handleDJP(type, params) {
     case 'djp_plan_history':      return djpPlanHistory(params);
     case 'djp_hp_plan_save':      return djpHpSave_(params, 'plan');
     case 'djp_hp_real_save':      return djpHpSave_(params, 'real');
+    case 'djp_vk_get':            return djpVkGet_(params);
+    case 'djp_vk_save':           return djpVkSave_(params);
+    case 'djp_vk_status':         return djpVkStatus_(params);
     default:
       return { ok:false, error:'DJP type tidak dikenal: ' + type };
   }
@@ -1122,4 +1125,81 @@ function djpHpSave_(params, jenis) {
     }
   } finally { lock.releaseLock(); }
   return { ok:true, saved: out.length };
+}
+
+// ================================================================
+//  VALIDASI KENDALA TEKNIK  (sheet Validasi_Kendala di spreadsheet KALA RIMBA – Data DJP)
+//  1 baris = 1 order. Simpan ulang memperbarui hasil cek, TIDAK menghapus status tindak lanjut.
+// ================================================================
+const VK_HEAD = ['ORDER_ID','PELANGGAN','STO','SUB_STATUS','ODP_ORDER','TIKOR_SURVEI','REKOMENDASI','JML_ODP_250',
+  'ODP_TERDEKAT','JARAK_JALAN_M','PORT','DAFTAR_ODP','WORKLOG','TGL_ORDER','BULAN_ORDER','DICEK_AT','DICEK_OLEH',
+  'PERTAMA_DITANDAI','TL_STATUS','TL_CATATAN','TL_OLEH','TL_AT'];
+const VK_TL = VK_HEAD.indexOf('TL_STATUS');   // kolom tindak lanjut mulai dari sini (dipertahankan saat simpan ulang)
+
+function vkSheet_() {
+  const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
+  let ws = ss.getSheetByName('Validasi_Kendala');
+  if (!ws) ws = ss.insertSheet('Validasi_Kendala');
+  if (ws.getLastRow() === 0) {
+    ws.getRange(1, 1, 1, VK_HEAD.length).setValues([VK_HEAD]).setFontWeight('bold');
+    ws.setFrozenRows(1);
+    ws.getRange(1, 1, ws.getMaxRows(), VK_HEAD.length).setNumberFormat('@');
+  }
+  return ws;
+}
+function vkRead_(ws) {
+  const n = ws.getLastRow() - 1;
+  return n > 0 ? ws.getRange(2, 1, n, VK_HEAD.length).getValues().map(r => r.map(v => v instanceof Date ? Utilities.formatDate(v, CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm') : String(v))) : [];
+}
+
+function djpVkGet_(params) {
+  const auth = verifyToken(params.session_token || ''); if (!auth.ok) return auth;
+  const rows = vkRead_(vkSheet_());
+  return { ok:true, head: VK_HEAD, rows };
+}
+
+function djpVkSave_(params) {
+  const auth = verifyToken(params.session_token || ''); if (!auth.ok) return auth;
+  let rows;
+  try { rows = Array.isArray(params.rows) ? params.rows : JSON.parse(params.rows || '[]'); } catch (e) { return { ok:false, error:'Format rows tidak valid.' }; }
+  rows = (rows || []).filter(r => r && r.ORDER_ID);
+  if (!rows.length) return { ok:false, error:'rows kosong.' };
+  const now = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ws = vkSheet_(), lama = vkRead_(ws), pos = {};
+    lama.forEach((r, i) => pos[r[0]] = i);
+    let baru = 0, ubah = 0;
+    rows.forEach(o => {
+      const i = pos[o.ORDER_ID], old = i === undefined ? null : lama[i];
+      const perlu = /^Perlu dicek ulang/i.test(o.REKOMENDASI || '');
+      const r = VK_HEAD.map((h, j) => {
+        if (j >= VK_TL) return old ? old[j] : '';                     // status tindak lanjut tidak disentuh
+        if (h === 'DICEK_AT') return now;
+        if (h === 'DICEK_OLEH') return auth.user.username;
+        if (h === 'PERTAMA_DITANDAI') return (old && old[j]) || (perlu ? now : '');
+        return o[h] == null ? '' : String(o[h]);
+      });
+      if (old) { lama[i] = r; ubah++; } else { pos[o.ORDER_ID] = lama.length; lama.push(r); baru++; }
+    });
+    ws.getRange(2, 1, lama.length, VK_HEAD.length).setNumberFormat('@').setValues(lama);
+    return { ok:true, baru, diperbarui: ubah, total: lama.length };
+  } finally { lock.releaseLock(); }
+}
+
+function djpVkStatus_(params) {
+  const auth = verifyToken(params.session_token || ''); if (!auth.ok) return auth;
+  const id = String(params.order_id || '').trim(); if (!id) return { ok:false, error:'order_id kosong.' };
+  const BOLEH = ['', 'Sudah diminta cek ke teknisi', 'Valid kendala', 'Tidak valid, bisa dipasang'];
+  const st = String(params.status || ''); if (BOLEH.indexOf(st) === -1) return { ok:false, error:'Status tidak dikenal.' };
+  const now = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm');
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ws = vkSheet_(), n = ws.getLastRow() - 1; if (n < 1) return { ok:false, error:'Order tidak ditemukan.' };
+    const ids = ws.getRange(2, 1, n, 1).getValues().map(r => String(r[0]));
+    const i = ids.indexOf(id); if (i === -1) return { ok:false, error:'Order tidak ditemukan.' };
+    const v = [st, String(params.catatan || '').slice(0, 300), auth.user.username, now];
+    ws.getRange(i + 2, VK_TL + 1, 1, 4).setNumberFormat('@').setValues([v]);
+    return { ok:true, tl: v };
+  } finally { lock.releaseLock(); }
 }

@@ -335,7 +335,7 @@ function app() {
       this.$nextTick(() => {
         this.renderCharts();
         // dispatch event untuk DJP pages supaya auto-load
-        if (['djp_plan','djp_real','djp_daily','djp_odp_list','timeline'].includes(p)) {
+        if (['djp_plan','djp_real','djp_daily','djp_odp_list','timeline','vkendala'].includes(p)) {
           window.dispatchEvent(new CustomEvent('page-' + p));
         }
         if (p === 'program') this.loadProgVisit();
