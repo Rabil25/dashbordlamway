@@ -5,6 +5,11 @@
 // ══════════════════════════════════════════════════════════════
 
 let _vordRows = null, _vordHasil = null, _vordFile = null, _vordSrc = null;
+const VORD_WOK = [
+  ['WOK Lampung Barat - Way Kanan', ['LAMPUNG BARAT', 'WAY KANAN']],
+  ['WOK Kota Bandar Lampung', ['BANDAR LAMPUNG']],
+  ['WOK Lampung Tengah', ['METRO', 'PRINGSEWU', 'TULANG BAWANG']],
+];
 const VORD_BARU = ['Kabupaten (hasil koordinat)', 'Kecamatan (hasil koordinat)', 'Desa (hasil koordinat)', 'Cluster (hasil koordinat)', 'Status validasi', 'Catatan validasi'];
 
 // Pecah teks CSV jadi rekaman mentah (tanda kutip dihormati, baris dalam kutip tidak dipotong).
@@ -162,6 +167,26 @@ function validasiOrderData() {
         this.status = '';
       } catch (err) { this.status = '❌ ' + err.message; }
       this.busy = false;
+    },
+
+    // Excel 4 sheet: Semua + per WOK (dikelompokkan dari cluster hasil koordinat)
+    async unduhWok() {
+      if (!_vordHasil) return;
+      const XLSX = await this._lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
+      const hd = this.kolom, baru = o => VORD_BARU.map(k => o[k]);
+      // kolom asli untuk sheet WOK: sampai no_handphone_mask (kolom CA di file KPRO); bila tidak ada, semua kecuali kolom *_adm
+      const cut = hd.findIndex(k => k.trim().toLowerCase() === 'no_handphone_mask');
+      const asli = cut >= 0 ? hd.slice(0, cut + 1) : hd.filter(k => !/_adm$/i.test(k.trim()));
+      const wb = XLSX.utils.book_new();
+      const semua = [[...hd, ...VORD_BARU]].concat(_vordRows.map((r, i) => [...hd.map(k => r[k]), ...baru(_vordHasil[i])]));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(semua), 'Semua');
+      const H4 = VORD_BARU.slice(0, 4);
+      VORD_WOK.forEach(([nama, cls]) => {
+        const aoa = [[...asli, ...H4]];
+        _vordRows.forEach((r, i) => { const o = _vordHasil[i]; if (cls.includes(o['Cluster (hasil koordinat)'])) aoa.push([...asli.map(k => r[k]), ...H4.map(k => o[k])]); });
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), nama);
+      });
+      XLSX.writeFile(wb, (_vordFile ? _vordFile.name.replace(/\.[^.]+$/, '') : 'order') + ' - validasi wilayah per WOK.xlsx');
     },
 
     async unduh() {

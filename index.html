@@ -3395,7 +3395,11 @@
                 </table>
               </template>
               <div x-show="hasil.contoh.length" style="font-size:11px;color:var(--text-3)">Contoh paling banyak 20 baris. Daftar lengkap ada di file unduhan.</div>
-              <button type="button" class="btn" @click="unduh()" style="margin-top:10px;font-weight:700">⬇ Unduh hasil validasi (Excel)</button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                <button type="button" class="btn" @click="unduhWok()" style="font-weight:700">⬇ Unduh Excel per WOK (4 sheet)</button>
+                <button type="button" class="btn" @click="unduh()">⬇ Unduh hasil validasi (format file asli)</button>
+              </div>
+              <div style="font-size:11px;color:var(--text-3);margin-top:4px">Excel per WOK: sheet Semua, lalu WOK Lampung Barat - Way Kanan (cluster Lampung Barat dan Way Kanan), WOK Kota Bandar Lampung (cluster Bandar Lampung), WOK Lampung Tengah (cluster Metro, Pringsewu, Tulang Bawang). Pembagian memakai cluster hasil koordinat. Order tanpa cluster hanya ada di sheet Semua.</div>
             </div>
           </template>
         </div>
