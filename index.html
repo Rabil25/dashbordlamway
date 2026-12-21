@@ -3361,6 +3361,43 @@
             </div>
           </template>
         </div>
+        <div class="card" style="padding:16px;margin-bottom:14px;border-left:3px solid var(--brand)" x-data="validasiOrderData()">
+          <div style="font-weight:700;margin-bottom:4px">Validasi wilayah order</div>
+          <div style="font-size:12px;color:var(--text-2);margin-bottom:10px">File order (.xlsx atau .csv) yang punya kolom latitude dan longitude. Kabupaten, kecamatan, dan desa dicari dari titik koordinat (batas desa se-Lampung). Bila file punya kolom kabupaten, kecamatan, atau desa, hasilnya dibandingkan. Semua diproses di browser, tidak ada data yang disimpan.</div>
+          <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+            <input type="file" accept=".xlsx,.xls,.csv,.txt" @change="pilih($event)" style="font-size:12px">
+            <button type="button" class="btn" @click="proses()" :disabled="!adaFile || busy || !kLat || !kLng"><span x-show="!busy">🔍 Validasi wilayah order</span><span x-show="busy">Memproses…</span></button>
+          </div>
+          <template x-if="kolom.length">
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-top:10px;font-size:12px">
+              <template x-for="f in [['kLat','Kolom latitude (wajib)'],['kLng','Kolom longitude (wajib)'],['kKab','Kolom kabupaten di file'],['kKec','Kolom kecamatan di file'],['kDesa','Kolom desa di file']]" :key="f[0]">
+                <label><div style="color:var(--text-3);margin-bottom:2px" x-text="f[1]"></div>
+                  <select x-model="$data[f[0]]" style="width:100%;font-size:12px"><option value="">— tidak ada —</option><template x-for="k in kolom" :key="k"><option :value="k" x-text="k" :selected="$data[f[0]]===k"></option></template></select></label>
+              </template>
+            </div>
+          </template>
+          <div x-show="status" x-text="status" style="font-size:12px;margin-top:10px"></div>
+          <template x-if="hasil">
+            <div style="font-size:13px;line-height:1.7;margin-top:12px">
+              <div><b x-text="hasil.total.toLocaleString('id')"></b> baris divalidasi dalam <span x-text="hasil.detik"></span> detik.</div>
+              <template x-if="hasil.adaBanding"><div>
+                <div>✅ Cocok: <b x-text="hasil.cocok.toLocaleString('id')"></b></div>
+                <div>⚠️ Beda kabupaten: <b x-text="hasil.bedaKab.toLocaleString('id')"></b> · beda kecamatan: <b x-text="hasil.bedaKec.toLocaleString('id')"></b> · beda desa: <b x-text="hasil.bedaDesa.toLocaleString('id')"></b></div>
+              </div></template>
+              <div x-show="!hasil.adaBanding">✅ Wilayah ditemukan: <b x-text="hasil.tanpaBanding.toLocaleString('id')"></b></div>
+              <div>❌ Koordinat kosong, salah, atau di luar Lampung: <b x-text="hasil.gagal.toLocaleString('id')"></b></div>
+              <div x-show="hasil.terdekat" style="font-size:12px;color:var(--text-2)" x-text="hasil.terdekat.toLocaleString('id') + ' titik jatuh sedikit di luar batas desa (sungai, pantai), diambil desa terdekat.'"></div>
+              <template x-if="hasil.contoh.length">
+                <table class="sfp-tbl" style="font-size:12px;margin-top:8px;max-width:900px">
+                  <thead><tr><th>Status</th><th>Di file (kabupaten / kecamatan / desa)</th><th>Hasil koordinat (kabupaten / kecamatan / desa)</th></tr></thead>
+                  <tbody><template x-for="(c,i) in hasil.contoh" :key="i"><tr><td x-text="c.status"></td><td x-text="c.file"></td><td x-text="c.hasil"></td></tr></template></tbody>
+                </table>
+              </template>
+              <div x-show="hasil.contoh.length" style="font-size:11px;color:var(--text-3)">Contoh paling banyak 20 baris. Daftar lengkap ada di file unduhan.</div>
+              <button type="button" class="btn" @click="unduh()" style="margin-top:10px;font-weight:700">⬇ Unduh hasil validasi (Excel)</button>
+            </div>
+          </template>
+        </div>
         <template x-if="hasil">
           <div>
             <div class="card" style="padding:16px;margin-bottom:14px">
@@ -3491,6 +3528,7 @@
 <script src="assets/js/djp.js"></script>
 <script src="assets/js/timeline.js"></script>
 <script src="assets/js/so5.js"></script>
+<script src="assets/js/validasi_order.js"></script>
 <script src="assets/js/report.js"></script>
 <script src="assets/js/report_cmp.js"></script>
 <script src="assets/js/report_an.js"></script>
