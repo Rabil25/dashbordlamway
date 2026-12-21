@@ -3377,7 +3377,7 @@
                       <td x-text="o.STO"></td><td x-text="o.SUB_STATUS"></td><td x-text="o.ODP_TERDEKAT||'–'"></td>
                       <td style="text-align:right" x-text="o.JARAK_JALAN_M ? o.JARAK_JALAN_M+' meter' : '–'"></td><td style="text-align:right" x-text="o.PORT||'–'"></td>
                       <td style="text-align:right" x-text="o.JML_ODP_250"></td>
-                      <td x-text="o.TL_STATUS||'Belum ditindaklanjuti'" :style="o.TL_STATUS==='Valid kendala'?'color:#15803d':o.TL_STATUS==='Tidak valid, bisa dipasang'?'color:#c0152a;font-weight:700':''"></td>
+                      <td x-text="o.TL_STATUS||'Belum ditindaklanjuti'" :style="o.TL_STATUS==='Valid kendala'?'color:#15803d':o.TL_STATUS==='Tidak valid, bisa dipasang'?'color:#c0152a;font-weight:700':o.TL_STATUS==='Sudah diminta cek ke teknisi'?'color:#b45309;font-weight:700':''"></td>
                     </tr>
                   </template>
                 </tbody>
