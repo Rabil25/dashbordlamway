@@ -3382,6 +3382,7 @@
               <div><b x-text="hasil.total.toLocaleString('id')"></b> baris divalidasi dalam <span x-text="hasil.detik"></span> detik.</div>
               <template x-if="hasil.adaBanding"><div>
                 <div>✅ Cocok: <b x-text="hasil.cocok.toLocaleString('id')"></b></div>
+                <div x-show="hasil.kosong">➖ Kabupaten, kecamatan, dan desa di file kosong: <b x-text="hasil.kosong.toLocaleString('id')"></b> (wilayah tetap diisi dari koordinat)</div>
                 <div>⚠️ Beda kabupaten: <b x-text="hasil.bedaKab.toLocaleString('id')"></b> · beda kecamatan: <b x-text="hasil.bedaKec.toLocaleString('id')"></b> · beda desa: <b x-text="hasil.bedaDesa.toLocaleString('id')"></b></div>
               </div></template>
               <div x-show="!hasil.adaBanding">✅ Wilayah ditemukan: <b x-text="hasil.tanpaBanding.toLocaleString('id')"></b></div>
