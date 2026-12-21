@@ -3391,9 +3391,13 @@
                 <div style="min-height:100%;display:flex;align-items:center;justify-content:center;padding:16px" @click.self="buka=''">
                   <div class="card" style="padding:16px;max-width:620px;width:100%;font-size:13px;line-height:1.6">
                     <div style="display:flex;justify-content:space-between;gap:8px"><b x-text="o.PELANGGAN"></b><button type="button" class="btn" @click="buka=''">✕</button></div>
-                    <div style="font-size:12px;color:var(--text-2)" x-text="o.ORDER_ID+' · STO '+o.STO+' · '+o.SUB_STATUS+' · ODP di order: '+o.ODP_ORDER"></div>
+                    <div style="font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span x-text="o.ORDER_ID"></span>
+                      <button type="button" class="btn" style="padding:2px 8px;font-size:11px" @click="salin(o.ORDER_ID,'ID order')">📋 Salin ID order</button>
+                      <span x-text="'· STO '+o.STO+' · '+o.SUB_STATUS+' · ODP di order: '+o.ODP_ORDER"></span></div>
                     <div style="font-size:12px;margin-top:4px"><b>Rekomendasi:</b> <span x-text="o.REKOMENDASI"></span></div>
-                    <div style="font-size:12px"><b>Titik survei:</b> <span x-text="o.TIKOR_SURVEI"></span></div>
+                    <div style="font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>Titik survei:</b> <span x-text="o.TIKOR_SURVEI"></span>
+                      <button type="button" class="btn" style="padding:2px 8px;font-size:11px" x-show="o.TIKOR_SURVEI" @click="salin(o.TIKOR_SURVEI,'Titik survei')">📋 Salin titik</button></div>
+                    <div x-show="disalin" x-text="disalin" style="font-size:11px;color:#15803d"></div>
                     <div style="font-size:12px" x-show="o.WORKLOG"><b>Worklog terakhir MyTIF:</b> <span x-text="o.WORKLOG"></span></div>
                     <table class="sfp-tbl" style="font-size:12px;margin-top:8px" x-show="o._odp.length">
                       <thead><tr><th>ODP tersedia dalam 250 meter</th><th style="text-align:right">Jarak lewat jalan</th><th style="text-align:right">Port</th><th></th></tr></thead>

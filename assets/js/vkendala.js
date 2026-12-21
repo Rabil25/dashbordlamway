@@ -31,7 +31,7 @@ function vkTitik(s) {
 function vkendalaData() {
   return {
     rows: [], busy: false, status: '', prog: 0, progMax: 0, muat: false,
-    fRek: 'PERLU', fSto: '', fTl: 'BELUM', fBln: '', cari: '', buka: '', catatan: {},
+    fRek: 'PERLU', fSto: '', fTl: 'BELUM', fBln: '', cari: '', buka: '', catatan: {}, disalin: '',
 
     _tok() { return localStorage.getItem('wok_token') || ''; },
     _gas() { const c = (typeof Alpine !== 'undefined' && Alpine.store) ? Alpine.store('cfg') : null; return (c && c.gasUrl) || DEFAULT_GAS_URL; },
@@ -128,6 +128,12 @@ function vkendalaData() {
       r.JML_ODP_250 = String(dalam.length);
       r.DAFTAR_ODP = JSON.stringify(dalam.map(h => [h.odp, h.jalan, h.port, h.lat, h.lng]));
       return r;
+    },
+
+    async salin(teks, label) {
+      try { await navigator.clipboard.writeText(teks); }
+      catch (e) { const t = document.createElement('textarea'); t.value = teks; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); }
+      this.disalin = '✅ ' + label + ' disalin: ' + teks; clearTimeout(this._tSalin); this._tSalin = setTimeout(() => this.disalin = '', 2500);
     },
 
     // ── Status tindak lanjut ──
