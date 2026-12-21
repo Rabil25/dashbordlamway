@@ -186,7 +186,7 @@ function validasiOrderData() {
         _vordRows.forEach((r, i) => { const o = _vordHasil[i]; if (cls.includes(o['Cluster (hasil koordinat)'])) aoa.push([...asli.map(k => r[k]), ...H4.map(k => o[k])]); });
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), nama);
       });
-      XLSX.writeFile(wb, (_vordFile ? _vordFile.name.replace(/\.[^.]+$/, '') : 'order') + ' - validasi wilayah per WOK.xlsx');
+      XLSX.writeFile(wb, (_vordFile ? _vordFile.name.replace(/\.[^.]+$/, '') : 'order') + ' - validasi wilayah per WOK.xlsx', { compression: true, bookSST: true });
     },
 
     async unduh() {
@@ -208,7 +208,7 @@ function validasiOrderData() {
       const { wb, ws, rg, idx } = _vordSrc, c0 = rg.e.c + 1;
       XLSX.utils.sheet_add_aoa(ws, [VORD_BARU], { origin: { r: rg.s.r, c: c0 } });
       _vordHasil.forEach((o, i) => XLSX.utils.sheet_add_aoa(ws, [baru(o).map(String)], { origin: { r: idx[i], c: c0 } }));
-      XLSX.writeFile(wb, dasar + ' - validasi wilayah.xlsx');
+      XLSX.writeFile(wb, dasar + ' - validasi wilayah.xlsx', { compression: true });
       // kembalikan ukuran sheet supaya unduh ulang tidak menumpuk kolom
       for (let r = rg.s.r; r <= rg.e.r; r++) for (let k = 0; k < VORD_BARU.length; k++) delete ws[XLSX.utils.encode_cell({ r, c: c0 + k })];
       ws['!ref'] = XLSX.utils.encode_range(rg);
