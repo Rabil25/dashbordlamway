@@ -1133,9 +1133,8 @@ function djpHpSave_(params, jenis) {
 // ================================================================
 const VK_HEAD = ['ORDER_ID','PELANGGAN','STO','SUB_STATUS','ODP_ORDER','TIKOR_SURVEI','REKOMENDASI','JML_ODP_250',
   'ODP_TERDEKAT','JARAK_JALAN_M','PORT','DAFTAR_ODP','WORKLOG','TGL_ORDER','BULAN_ORDER','DICEK_AT','DICEK_OLEH',
-  'PERTAMA_DITANDAI','TL_STATUS','TL_CATATAN','TL_OLEH','TL_AT','STATUS_MYTIF','STATUS_MYTIF_AT'];
-const VK_TL = VK_HEAD.indexOf('TL_STATUS');   // 4 kolom tindak lanjut (TL_*) dipertahankan saat simpan ulang
-const VK_SM = VK_HEAD.indexOf('STATUS_MYTIF'); // '' = masih kendala teknik di unggahan terakhir
+  'PERTAMA_DITANDAI','TL_STATUS','TL_CATATAN','TL_OLEH','TL_AT'];
+const VK_TL = VK_HEAD.indexOf('TL_STATUS');   // kolom tindak lanjut mulai dari sini (dipertahankan saat simpan ulang)
 
 function vkSheet_() {
   const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
@@ -1145,8 +1144,6 @@ function vkSheet_() {
     ws.getRange(1, 1, 1, VK_HEAD.length).setValues([VK_HEAD]).setFontWeight('bold');
     ws.setFrozenRows(1);
     ws.getRange(1, 1, ws.getMaxRows(), VK_HEAD.length).setNumberFormat('@');
-  } else if (ws.getLastColumn() < VK_HEAD.length) {
-    ws.getRange(1, 1, 1, VK_HEAD.length).setValues([VK_HEAD]).setFontWeight('bold');   // kolom baru ditambah di ujung kanan
   }
   return ws;
 }
@@ -1166,26 +1163,18 @@ function djpVkSave_(params) {
   let rows;
   try { rows = Array.isArray(params.rows) ? params.rows : JSON.parse(params.rows || '[]'); } catch (e) { return { ok:false, error:'Format rows tidak valid.' }; }
   rows = (rows || []).filter(r => r && r.ORDER_ID);
-  if (!rows.length && !(Array.isArray(params.selesai) && params.selesai.length)) return { ok:false, error:'rows kosong.' };
+  if (!rows.length) return { ok:false, error:'rows kosong.' };
   const now = Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'yyyy-MM-dd HH:mm');
   const lock = LockService.getScriptLock(); lock.waitLock(30000);
   try {
     const ws = vkSheet_(), lama = vkRead_(ws), pos = {};
     lama.forEach((r, i) => pos[r[0]] = i);
     let baru = 0, ubah = 0;
-    // order yang tidak lagi kendala teknik di unggahan terbaru: hanya kolom STATUS_MYTIF yang diubah
-    let ditandai = 0;
-    (Array.isArray(params.selesai) ? params.selesai : []).forEach(id => {
-      const i = pos[id]; if (i === undefined) return;
-      if (!lama[i][VK_SM]) { lama[i][VK_SM] = 'Sudah tidak kendala teknik di MyTIF'; lama[i][VK_SM + 1] = now; ditandai++; }
-    });
     rows.forEach(o => {
       const i = pos[o.ORDER_ID], old = i === undefined ? null : lama[i];
       const perlu = /^Perlu dicek ulang/i.test(o.REKOMENDASI || '');
       const r = VK_HEAD.map((h, j) => {
-        if (j >= VK_TL && j < VK_TL + 4) return old ? old[j] : '';    // status tindak lanjut tidak disentuh
-        if (h === 'STATUS_MYTIF') return '';                             // ada di unggahan = masih kendala teknik
-        if (h === 'STATUS_MYTIF_AT') return now;
+        if (j >= VK_TL) return old ? old[j] : '';                     // status tindak lanjut tidak disentuh
         if (h === 'DICEK_AT') return now;
         if (h === 'DICEK_OLEH') return auth.user.username;
         if (h === 'PERTAMA_DITANDAI') return (old && old[j]) || (perlu ? now : '');
@@ -1193,8 +1182,8 @@ function djpVkSave_(params) {
       });
       if (old) { lama[i] = r; ubah++; } else { pos[o.ORDER_ID] = lama.length; lama.push(r); baru++; }
     });
-    if (lama.length) ws.getRange(2, 1, lama.length, VK_HEAD.length).setNumberFormat('@').setValues(lama);
-    return { ok:true, baru, diperbarui: ubah, selesai: ditandai, total: lama.length };
+    ws.getRange(2, 1, lama.length, VK_HEAD.length).setNumberFormat('@').setValues(lama);
+    return { ok:true, baru, diperbarui: ubah, total: lama.length };
   } finally { lock.releaseLock(); }
 }
 

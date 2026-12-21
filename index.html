@@ -3422,13 +3422,12 @@
                 <div><label>Rekomendasi</label><select x-model="fRek"><option value="">Semua rekomendasi</option><option value="PERLU">Perlu dicek ulang teknisi</option><option value="MANUAL">Perlu dicek manual</option><option value="WAJAR">Kendala wajar</option><option value="BUKAN">Bukan soal jarak ODP</option><option value="TANPA">Titik survei kosong</option></select></div>
                 <div><label>Status tindak lanjut</label><select x-model="fTl"><option value="">Semua status</option><option value="BELUM">Belum ditindaklanjuti</option><option>Sudah diminta cek ke teknisi</option><option>Valid kendala</option><option>Tidak valid, bisa dipasang</option></select></div>
                 <div><label>STO</label><select x-model="fSto"><option value="">Semua STO</option><template x-for="s in stoList" :key="s"><option :value="s" x-text="s"></option></template></select></div>
-                <div><label>Status di MyTIF</label><select x-model="fMytif"><option value="AKTIF">Masih kendala teknik</option><option value="SELESAI">Sudah tidak kendala teknik</option><option value="SEMUA">Semua</option></select></div>
                 <div><label>Bulan order</label><select x-model="fBln"><option value="">Semua bulan</option><template x-for="b in blnList" :key="b"><option :value="b" x-text="b"></option></template></select></div>
                 <div style="grid-column:span 2"><label>Cari</label><input type="search" x-model="cari" placeholder="ID order, nama pelanggan, atau ODP"></div>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-                <div style="font-size:13px"><b x-text="tampil.length"></b> order <span x-show="jmlSelesai && fMytif==='AKTIF'" style="font-size:11px;color:var(--text-3)" x-text="'· '+jmlSelesai+' order sudah tidak kendala teknik di MyTIF disembunyikan'"></span></div>
-                <button type="button" class="btn" style="font-size:12px;padding:4px 10px" x-show="fRek||fTl||fSto||fBln||cari" @click="fRek='';fTl='';fSto='';fBln='';cari='';fMytif='AKTIF'">✕ Hapus saringan</button>
+                <div style="font-size:13px"><b x-text="tampil.length"></b> order</div>
+                <button type="button" class="btn" style="font-size:12px;padding:4px 10px" x-show="fRek||fTl||fSto||fBln||cari" @click="fRek='';fTl='';fSto='';fBln='';cari=''">✕ Hapus saringan</button>
               </div>
               <div class="vk-tbw" style="overflow-x:auto">
               <table class="sfp-tbl vk-tb" style="font-size:12px;width:100%">
@@ -3466,7 +3465,6 @@
                     <div style="font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span x-text="o.ORDER_ID"></span>
                       <button type="button" class="btn" style="padding:2px 8px;font-size:11px" @click="salin(o.ORDER_ID,'ID order')">📋 Salin ID order</button>
                       <span x-text="'· STO '+o.STO+' · '+o.SUB_STATUS+' · ODP di order: '+o.ODP_ORDER"></span></div>
-                    <div x-show="o.STATUS_MYTIF" style="font-size:12px;margin-top:4px;padding:4px 8px;border-radius:6px;background:rgba(21,128,61,.12);color:#15803d;font-weight:700" x-text="'✔ '+o.STATUS_MYTIF+' (diketahui '+o.STATUS_MYTIF_AT+')'"></div>
                     <div style="font-size:12px;margin-top:4px"><b>Rekomendasi:</b> <span x-text="o.REKOMENDASI"></span></div>
                     <div style="font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>Titik survei:</b> <span x-text="o.TIKOR_SURVEI"></span>
                       <button type="button" class="btn" style="padding:2px 8px;font-size:11px" x-show="o.TIKOR_SURVEI" @click="salin(o.TIKOR_SURVEI,'Titik survei')">📋 Salin titik</button></div>
