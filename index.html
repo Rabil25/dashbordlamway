@@ -3346,7 +3346,8 @@
               .vk .vk-kartu{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
               .vk .vk-k{padding:12px 14px;cursor:pointer;border-left:5px solid var(--c);transition:transform .12s}
               .vk .vk-k:hover{transform:translateY(-2px)}
-              .vk .vk-k.on{box-shadow:0 0 0 2px var(--c) inset;background:color-mix(in srgb,var(--c) 10%,transparent)}
+              .vk .vk-k.on{box-shadow:0 0 0 3px var(--c) inset}
+              .vk .vk-k.on .l::before{content:'▶ '}
               .vk .vk-k .l{font-size:11px;letter-spacing:.03em;text-transform:uppercase;color:var(--c);font-weight:700}
               .vk .vk-k .n{font-size:30px;font-weight:700;line-height:1.1;margin-top:4px}
               .vk .vk-k .p{font-size:11px;color:var(--text-3)}
@@ -3363,7 +3364,9 @@
               .vk .vk-f{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px}
               .vk .vk-f label{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-3);display:block;margin-bottom:2px}
               .vk .vk-f select,.vk .vk-f input{width:100%;font-size:12px;padding:6px 8px;border-radius:6px}
-              .vk .vk-tb tbody tr{cursor:pointer;border-left:4px solid var(--c,transparent)}
+              .vk .vk-tb tbody tr{cursor:pointer}
+              .vk .vk-tb tbody td:first-child{border-left:5px solid var(--c,transparent)}
+              .vk .vk-tb td{vertical-align:middle}
               .vk .vk-tb tbody tr:hover td{background:rgba(0,0,0,.04)}
               .vk .vk-dekat{color:var(--vk-merah);font-weight:700}
               .vk .vk-hp{display:none}
@@ -3427,16 +3430,16 @@
                 <button type="button" class="btn" style="font-size:12px;padding:4px 10px" x-show="fRek||fTl||fSto||fBln||cari" @click="fRek='';fTl='';fSto='';fBln='';cari=''">✕ Hapus saringan</button>
               </div>
               <div class="vk-tbw" style="overflow-x:auto">
-              <table class="sfp-tbl vk-tb" style="font-size:12px;min-width:860px;width:100%">
-                <thead><tr><th>Order</th><th>STO</th><th>Jenis kendala</th><th>ODP tersedia terdekat</th><th style="text-align:right">Jarak lewat jalan</th><th style="text-align:right">Port</th><th style="text-align:right">ODP dalam 250 meter</th><th>Tindak lanjut</th></tr></thead>
+              <table class="sfp-tbl vk-tb" style="font-size:12px;width:100%">
+                <thead><tr><th>Order</th><th>Tindak lanjut</th><th>STO</th><th>Jenis kendala</th><th>ODP tersedia terdekat</th><th style="text-align:right">Jarak lewat jalan</th><th style="text-align:right">Port</th><th style="text-align:right">ODP dalam 250 meter</th></tr></thead>
                 <tbody>
                   <template x-for="o in tampil.slice(0,300)" :key="o.ORDER_ID">
                     <tr :style="'--c:'+warnaTl(o)" @click="buka=o.ORDER_ID">
-                      <td><div style="font-weight:700" x-text="o.PELANGGAN"></div><div style="font-size:11px;color:var(--text-3)" x-text="o.ORDER_ID+' · '+o.TGL_ORDER"></div></td>
+                      <td><div style="font-weight:700" x-text="o.PELANGGAN"></div><div style="font-size:11px;color:var(--text-3);word-break:break-all" x-text="o.ORDER_ID"></div><div style="font-size:11px;color:var(--text-3)" x-text="o.TGL_ORDER"></div></td>
+                      <td><span class="vk-lbl" :style="'--c:'+warnaTl(o)" x-text="labelTl(o)"></span></td>
                       <td style="font-weight:600" x-text="o.STO"></td><td x-text="o.SUB_STATUS"></td><td x-text="o.ODP_TERDEKAT||'–'"></td>
                       <td style="text-align:right" :class="{'vk-dekat': o.JARAK_JALAN_M!=='' && +o.JARAK_JALAN_M<100 && kunci(o)==='PERLU'}" x-text="o.JARAK_JALAN_M ? o.JARAK_JALAN_M+' meter' : '–'"></td>
                       <td style="text-align:right" x-text="o.PORT||'–'"></td><td style="text-align:right" x-text="o.JML_ODP_250"></td>
-                      <td><span class="vk-lbl" :style="'--c:'+warnaTl(o)" x-text="o.TL_STATUS||'Belum ditindaklanjuti'"></span></td>
                     </tr>
                   </template>
                 </tbody>

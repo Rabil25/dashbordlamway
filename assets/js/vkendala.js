@@ -147,6 +147,7 @@ function vkendalaData() {
 
     // ── Tampilan ──
     warnaTl(o) { return { 'Sudah diminta cek ke teknisi': '#ea580c', 'Valid kendala': '#15803d', 'Tidak valid, bisa dipasang': '#b91c1c' }[o.TL_STATUS] || '#9ca3af'; },
+    labelTl(o) { return { 'Sudah diminta cek ke teknisi': 'Diminta cek', 'Valid kendala': 'Valid kendala', 'Tidak valid, bisa dipasang': 'Tidak valid' }[o.TL_STATUS] || 'Belum'; },
     kunci(o) { return Object.keys(VK_REK).find(k => VK_REK[k] === o.REKOMENDASI) || 'BUKAN'; },
     get stoList() { return [...new Set(this.rows.map(o => o.STO).filter(Boolean))].sort(); },
     get blnList() { return [...new Set(this.rows.map(o => o.BULAN_ORDER).filter(Boolean))]; },
