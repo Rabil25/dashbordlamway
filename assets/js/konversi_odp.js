@@ -79,7 +79,7 @@ function kodpConvert(rows, idx) {
   const H = r => { const m = {}; Object.keys(r).forEach(k => { m[k.trim().toUpperCase()] = r[k]; }); return m; };
   const num = v => { if (v == null || v === '') return NaN; return typeof v === 'number' ? v : parseFloat(String(v).trim().replace(',', '.')); };
   const int = v => { const n = num(v); return isNaN(n) ? 0 : Math.round(n); };
-  const out = [], cek = [], perKab = {}, nama = {}, kml = [];
+  const out = [], cek = [], perKab = {}, nama = {}, kml = [], loc = [];
   rows.forEach(raw => { const r = H(raw); const o = String(r['ODP NAME'] || '').trim(); if (o) nama[o] = (nama[o] || 0) + 1; });
   rows.forEach((raw, i) => {
     const r = H(raw), odp = String(r['ODP NAME'] || '').trim();
@@ -94,6 +94,7 @@ function kodpConvert(rows, idx) {
       catatan.push(`Label kabupaten di file "${label}", lokasi koordinat di ${w.kab}`);
     if (nama[odp] > 1) catatan.push(`Kode ODP muncul ${nama[odp]} kali`);
     if (w) {
+      loc.push({ i, odp, kab: w.kab, kec: w.kec, desa: w.desa });
       out.push({ odp, lat, lng, avai: int(r['AVAI']), used: int(r['USED']), occ: String(r['OCC 2'] || '').trim().toUpperCase(),
         cluster: String(r['TELKOMSEL CLUSTER'] || '').trim(), kab: w.kab, kec: w.kec, desa: w.desa,
         tahun_odp: int(r['TAHUN ODP']), bulan_odp: int(r['BULAN ODP']) });
@@ -106,7 +107,7 @@ function kodpConvert(rows, idx) {
       'Kabupaten (hasil koordinat)': w ? w.kab : '', 'Kecamatan (hasil koordinat)': w ? w.kec : '', 'Desa (hasil koordinat)': w ? w.desa : '',
       'Masuk odp.json': w ? 'Ya' : 'Tidak', 'Catatan': catatan.join('; ') });
   });
-  return { out, cek, perKab, kml };
+  return { out, cek, perKab, kml, loc };
 }
 
 // ── KML: folder per cluster, titik berwarna sesuai okupansi (OCC 2). ANOMALY diabaikan. ──
@@ -147,6 +148,9 @@ if (typeof module !== 'undefined') module.exports = { kodpBuildIndex, kodpLocate
 
 // ── Halaman ──
 // Data besar disimpan DI LUAR Alpine (supaya tidak diawasi Alpine → jauh lebih cepat)
+const KODP_WOK_KU = ['LAMPUNG BARAT', 'WAY KANAN'];
+function kodpTgl() { const t = new Date(); return String(t.getDate()).padStart(2, '0') + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + t.getFullYear(); }
+let _kodpCsv = null;
 let _kodpIdx = null, _kodpHasil = null, _kodpFile = null;
 
 function konversiOdpData() {
@@ -175,8 +179,21 @@ function konversiOdpData() {
         const idx = await this._index();
         this.status = 'Membaca file Excel…';
         await new Promise(r => setTimeout(r, 30));
-        const wb = XLSX.read(await _kodpFile.arrayBuffer(), { type: 'array' });
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        let rows;
+        _kodpCsv = null;
+        if (/\.(csv|txt)$/i.test(_kodpFile.name)) {
+          // CSV dibaca sendiri (jauh lebih cepat dari pustaka Excel untuk file ratusan ribu baris)
+          const txt = await _kodpFile.text(), head = txt.replace(/^\uFEFF/, '').split(/\r?\n/)[0] || '';
+          const sep = ['\t', '|', ';', ','].reduce((b, c) => head.split(c).length > head.split(b).length ? c : b, ',');
+          const { eol, recs } = vordCsvSplit(txt, sep);
+          const hd = (recs[0] ? recs[0].f : []).map(h => h.trim());
+          const data = recs.slice(1).filter(r => r.raw.trim() !== '');
+          rows = data.map(r => { const o = {}; hd.forEach((h, i) => { o[h] = r.f[i] == null ? '' : r.f[i]; }); return o; });
+          _kodpCsv = { eol, headRaw: recs[0] ? recs[0].raw : '', recs: data.map(r => r.raw) };
+        } else {
+          const wb = XLSX.read(await _kodpFile.arrayBuffer(), { type: 'array' });
+          rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+        }
         if (!rows.length || !('ODP NAME' in Object.fromEntries(Object.keys(rows[0]).map(k => [k.trim().toUpperCase(), 1]))))
           throw new Error('Kolom "ODP NAME" tidak ditemukan di sheet pertama');
         this.status = `Mencocokkan ${rows.length.toLocaleString('id')} ODP ke batas desa…`;
@@ -239,6 +256,34 @@ function konversiOdpData() {
         this.pasang = j.ok ? `✅ Terpasang (commit ${j.commit}): ${j.aktif.toLocaleString('id')} ODP cluster aktif, ${j.total.toLocaleString('id')} se-Lampung. Dashboard memakai data baru sekitar 1 menit lagi — setelah itu refresh halaman.`
                            : '❌ ' + j.error;
       } catch (e) { this.pasang = '❌ ' + e.message; }
+    },
+    // ── Untuk spreadsheet Monitoring DJP: hanya ODP yang TITIKNYA di cluster Lampung Barat + Way Kanan ──
+    _wokKu() { const h = _kodpHasil; return h ? h.loc.filter(o => KODP_WOK_KU.includes(kodpCluster(o.kab))) : []; },
+    // Sheet Val_Wilayah ODP: Label, Provinsi, Kabupaten/Kota, Kecamatan, Desa/Kelurahan
+    async unduhValWil() {
+      const XLSX = await this._lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
+      const seen = new Set(), aoa = [['Label', 'Provinsi', 'Kabupaten/Kota', 'Kecamatan', 'Desa/Kelurahan']];
+      this._wokKu().forEach(o => { if (seen.has(o.odp)) return; seen.add(o.odp); aoa.push([o.odp, 'Lampung', o.kab, o.kec, o.desa]); });
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Val_Wilayah ODP');
+      XLSX.writeFile(wb, 'Val_Wilayah_ODP_LampungBarat_WayKanan_' + kodpTgl() + '.xlsx', { compression: true });
+    },
+    // Sheet Update ODP (kolom A–AP): baris asli file ODP apa adanya, hanya ODP cluster Lampung Barat + Way Kanan
+    async unduhUpdateOdp() {
+      const pilih = new Set(this._wokKu().map(o => o.i)); if (!pilih.size || !_kodpFile) return;
+      if (_kodpCsv) {
+        const C = _kodpCsv, lines = [C.headRaw]; C.recs.forEach((raw, i) => { if (pilih.has(i)) lines.push(raw); });
+        const blob = new Blob([lines.join(C.eol) + C.eol], { type: 'text/csv;charset=utf-8' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Update_ODP_LampungBarat_WayKanan_' + kodpTgl() + '.csv'; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        return;
+      }
+      const XLSX = await this._lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
+      const wb0 = XLSX.read(await _kodpFile.arrayBuffer(), { type: 'array' });
+      const aoa = XLSX.utils.sheet_to_json(wb0.Sheets[wb0.SheetNames[0]], { header: 1, raw: false, defval: '' });
+      const isi = aoa.slice(1).filter(r => r.some(v => String(v).trim() !== ''));
+      const out = [aoa[0]].concat(isi.filter((r, i) => pilih.has(i)));
+      const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(out), 'Update ODP');
+      XLSX.writeFile(wb, 'Update_ODP_LampungBarat_WayKanan_' + kodpTgl() + '.xlsx', { compression: true });
     },
     unduhCek() {
       const h = _kodpHasil; if (!h || !window.XLSX) return;
