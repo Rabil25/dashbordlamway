@@ -3333,8 +3333,9 @@
               <input type="file" accept=".csv,.txt" multiple @change="unggah($event)" style="display:none"></label>
             <button type="button" class="btn" @click="muatData()" :disabled="muat||busy">↻ Muat ulang hasil tersimpan</button>
             <button type="button" class="btn" @click="unduh()" :disabled="!rows.length">⬇ Unduh Excel</button>
+            <button type="button" class="btn" @click="cekUlangSemua()" :disabled="busy||!rows.length" title="Pakai setelah data ODP di dashboard diperbarui">⟳ Cek ulang semua jarak</button>
           </div>
-          <div style="font-size:11px;color:var(--text-3);margin-top:8px">Bisa beberapa file sekaligus. Yang dihitung hanya order dengan kendala KENDALA TEKNIK. Order yang sudah PS ditandai tersendiri. Sekitar 1 detik per order (batas server peta). Yang dikirim ke server peta hanya koordinat, tanpa nama atau ID order.</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:8px">Bisa beberapa file sekaligus. Yang dihitung hanya order dengan kendala KENDALA TEKNIK. Order yang sudah PS ditandai tersendiri. Order lama yang titik survei dan jenis kendalanya tidak berubah tidak dihitung ulang, jadi unggahan berikutnya lebih cepat. Sekitar 1 detik per order (batas server peta). Yang dikirim ke server peta hanya koordinat, tanpa nama atau ID order.</div>
           <div x-show="busy" style="margin-top:10px"><div style="height:6px;background:var(--border,#ddd);border-radius:3px;overflow:hidden"><div style="height:100%;background:var(--brand,#c0152a)" :style="'width:'+(progMax?Math.round(prog/progMax*100):0)+'%'"></div></div></div>
           <div x-show="status" x-text="status" style="font-size:12px;margin-top:8px"></div>
           <div x-show="muat" style="font-size:12px;margin-top:8px">Memuat hasil tersimpan…</div>

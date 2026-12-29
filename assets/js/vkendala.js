@@ -94,30 +94,64 @@ function vkendalaData() {
         }
         const list = [...order.values()];
         if (!list.length) throw new Error('Tidak ada order kendala teknik di file');
-        this.status = 'Memuat data ODP…';
-        const od = await getOdpJson(), odp = (od.data || od).filter(o => (+o.avai || 0) >= 1);
-        this.progMax = list.length; this.prog = 0;
-        const hasil = [];
-        for (const o of list) {
-          this.prog++; this.status = `Menghitung jarak lewat jalan ${this.prog} dari ${list.length} order…`;
-          hasil.push(await this._cek(o, odp));
-        }
-        this.status = 'Menyimpan hasil…';
-        for (let i = 0; i < hasil.length; i += 300) await this._post({ type: 'djp_vk_save', rows: hasil.slice(i, i + 300) });
-        await this.muatData();
-        const n = hasil.filter(h => h.REKOMENDASI === VK_REK.PERLU).length;
-        this.status = `✅ ${hasil.length} order dicek dan disimpan. ${n} order perlu dicek ulang teknisi.`;
-        this.fRek = 'PERLU'; this.fTl = 'BELUM';
+        if (!this.rows.length) await this.muatData();
+        await this._proses(list, false);
       } catch (err) { this.status = '❌ ' + err.message; }
       this.busy = false;
     },
 
-    async _cek(o, odp) {
+    // Hitung jarak hanya untuk order baru / titik survei atau jenis kendala berubah (paksa = semua)
+    async _proses(list, paksa) {
+      const lama = new Map(this.rows.map(r => [r.ORDER_ID, r]));
+      const SALIN = ['REKOMENDASI', 'JML_ODP_250', 'ODP_TERDEKAT', 'JARAK_JALAN_M', 'PORT', 'DAFTAR_ODP'];
+      const pakaiLama = [], hitung = [];
+      list.forEach(o => {
+        const r = lama.get(o.id);
+        const sama = r && r.DICEK_AT && r.TIKOR_SURVEI === o.tikor && String(r.SUB_STATUS).toUpperCase() === String(o.sub).toUpperCase()
+          && (r.REKOMENDASI === VK_REK.PS) === vkSudahPs(o.sol, o.bima);
+        (sama && !paksa ? pakaiLama : hitung).push([o, r]);
+      });
+      let odp = [];
+      if (hitung.length) { this.status = 'Memuat data ODP…'; const od = await getOdpJson(); odp = (od.data || od).filter(o => (+o.avai || 0) >= 1); }
+      this.progMax = hitung.length; this.prog = 0;
+      const hasil = pakaiLama.map(([o, r]) => { const b = this._baris(o); SALIN.forEach(k => b[k] = r[k]); return b; });
+      for (const [o] of hitung) {
+        this.prog++; this.status = `Menghitung jarak lewat jalan ${this.prog} dari ${hitung.length} order (${pakaiLama.length} order lama tidak perlu dihitung ulang)…`;
+        hasil.push(await this._cek(o, odp));
+      }
+      this.status = 'Menyimpan hasil…';
+      for (let i = 0; i < hasil.length; i += 300) await this._post({ type: 'djp_vk_save', rows: hasil.slice(i, i + 300) });
+      await this.muatData();
+      const n = hasil.filter(h => h.REKOMENDASI === VK_REK.PERLU).length;
+      this.status = `✅ ${hasil.length} order disimpan: ${hitung.length} dihitung jaraknya, ${pakaiLama.length} memakai hasil sebelumnya. ${n} order perlu dicek ulang teknisi.`;
+      this.fRek = 'PERLU'; this.fTl = 'BELUM';
+    },
+
+    // Tombol: hitung ulang jarak semua order tersimpan (mis. setelah data ODP diperbarui)
+    async cekUlangSemua() {
+      if (this.busy || !this.rows.length) return;
+      if (!confirm(`Hitung ulang jarak lewat jalan untuk ${this.rows.length} order? Sekitar ${Math.ceil(this.rows.length * 1.1 / 60)} menit. Status tindak lanjut tidak berubah.`)) return;
+      this.busy = true;
+      try {
+        const list = this.rows.map(r => ({ id: r.ORDER_ID, nama: r.PELANGGAN, sto: r.STO, sub: r.SUB_STATUS, odp: r.ODP_ORDER, tikor: r.TIKOR_SURVEI,
+          worklog: r.WORKLOG, tgl: r.TGL_ORDER, stSol: r.STATUS_SOLUSI, sol: r.SOLUSI, step: r.STEP, bima: r.STATUS_BIMA, tsel: r.UPDATE_TSEL,
+          proyek: r.PROYEK, tglUpd: r.TGL_UPDATE_HK }));
+        await this._proses(list, true);
+      } catch (err) { this.status = '❌ ' + err.message; }
+      this.busy = false;
+    },
+
+    _baris(o) {
       const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
       const bln = (() => { const m = String(o.tgl).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? BLN[+m[2] - 1] + ' ' + m[3] : ''; })();
-      const r = { ORDER_ID: o.id, PELANGGAN: o.nama, STO: o.sto, SUB_STATUS: o.sub, ODP_ORDER: o.odp, TIKOR_SURVEI: o.tikor,
+      return { ORDER_ID: o.id, PELANGGAN: o.nama, STO: o.sto, SUB_STATUS: o.sub, ODP_ORDER: o.odp, TIKOR_SURVEI: o.tikor,
         WORKLOG: o.worklog, TGL_ORDER: o.tgl, BULAN_ORDER: bln,
-        STATUS_SOLUSI: o.stSol, SOLUSI: o.sol, STEP: o.step, STATUS_BIMA: o.bima, UPDATE_TSEL: o.tsel, PROYEK: o.proyek, TGL_UPDATE_HK: o.tglUpd, JML_ODP_250: '0', ODP_TERDEKAT: '', JARAK_JALAN_M: '', PORT: '', DAFTAR_ODP: '[]' };
+        STATUS_SOLUSI: o.stSol, SOLUSI: o.sol, STEP: o.step, STATUS_BIMA: o.bima, UPDATE_TSEL: o.tsel, PROYEK: o.proyek, TGL_UPDATE_HK: o.tglUpd,
+        JML_ODP_250: '0', ODP_TERDEKAT: '', JARAK_JALAN_M: '', PORT: '', DAFTAR_ODP: '[]' };
+    },
+
+    async _cek(o, odp) {
+      const r = this._baris(o);
       const t = vkTitik(o.tikor);
       if (!t) { r.REKOMENDASI = vkSudahPs(o.sol, o.bima) ? VK_REK.PS : VK_REK.TANPA; return r; }
       if (vkSudahPs(o.sol, o.bima) && !VK_JENIS_JARAK.includes(String(o.sub).toUpperCase())) { r.REKOMENDASI = VK_REK.PS; return r; }
