@@ -1,6 +1,6 @@
 // ══════════════════════════════════════════════════════════════
 //  Validasi Kendala Teknik
-//  File Database Provisioning dari MyTIF → titik survei → ODP port tersedia (data ODP dashboard)
+//  File House Keeping (kendala teknik) dari MyTIF → titik survei → ODP port tersedia (data ODP dashboard)
 //  → jarak lewat jalan (OSRM via /api/osrm) → rekomendasi. Hasil disimpan di sheet Validasi_Kendala
 //  (lewat Apps Script), lengkap dengan status tindak lanjut yang tidak hilang saat unggah ulang.
 // ══════════════════════════════════════════════════════════════
@@ -16,6 +16,7 @@ const VK_REK = {
   WAJAR: 'Kendala wajar: tidak ada ODP tersedia dalam 250 meter lewat jalan',
   BUKAN: 'Kendala bukan soal jarak ODP (tiang, jalan, dan lainnya)',
   TANPA: 'Titik survei kosong',
+  PS: 'Sudah PS: pelanggan sudah terpasang',
 };
 const VK_STATUS = ['Sudah diminta cek ke teknisi', 'Valid kendala', 'Tidak valid, bisa dipasang'];
 
@@ -28,10 +29,19 @@ function vkTitik(s) {
   return m ? [+m[1], +m[2]] : null;
 }
 
+function vkSudahPs(sol, bima) { return /^PS$/i.test(String(sol).trim()) || /COMPWORK/i.test(bima); }
+// Status MyTIF singkat: JALAN (masih ditangani), BATAL, PS
+function vkMy(o) {
+  if (vkSudahPs(o.SOLUSI, o.STATUS_BIMA)) return 'PS';
+  if (/BATAL/i.test(o.SOLUSI) || (/CLOSED/i.test(o.STATUS_SOLUSI) && /CANCL/i.test(o.STATUS_BIMA))) return 'BATAL';
+  if (o.STATUS_SOLUSI) return 'JALAN';
+  return '';
+}
+
 function vkendalaData() {
   return {
     rows: [], busy: false, status: '', prog: 0, progMax: 0, muat: false,
-    fRek: 'PERLU', fSto: '', fTl: 'BELUM', fBln: '', cari: '', buka: '', catatan: {}, disalin: '',
+    fRek: 'PERLU', fMy: '', fSto: '', fTl: 'BELUM', fBln: '', cari: '', buka: '', catatan: {}, disalin: '',
 
     _tok() { return localStorage.getItem('wok_token') || ''; },
     _gas() { const c = (typeof Alpine !== 'undefined' && Alpine.store) ? Alpine.store('cfg') : null; return (c && c.gasUrl) || DEFAULT_GAS_URL; },
@@ -69,13 +79,17 @@ function vkendalaData() {
           const { recs } = vordCsvSplit(txt, sep);
           const hd = recs[0].f.map(h => h.trim().toUpperCase());
           const ix = n => hd.indexOf(n);
-          if (ix('ORDER ID') < 0 || ix('TIKOR SURVEI') < 0) throw new Error(`File ${f.name} bukan file Database Provisioning MyTIF (kolom ORDER ID / TIKOR SURVEI tidak ada)`);
+          if (ix('ORDER ID') < 0 || ix('TIKOR SURVEI') < 0 || ix('SUB-KENDALA') < 0 || ix('SOLUSI') < 0)
+            throw new Error(`File ${f.name} bukan file House Keeping MyTIF (kolom ORDER ID, TIKOR SURVEI, SUB-KENDALA, SOLUSI harus ada)`);
           recs.slice(1).forEach(r => {
-            const g = n => (r.f[ix(n)] || '').trim();
+            const g = n => ix(n) < 0 ? '' : (r.f[ix(n)] || '').trim();
             const id = g('ORDER ID'); if (!id) return;
-            if (g('STATUS LOKAL') && !/KENDALA TEKNIK/i.test(g('STATUS LOKAL'))) return;
-            order.set(id, { id, nama: g('PELANGGAN'), sto: g('STO'), sub: g('SUB-STATUS'), odp: g('ODP'), tikor: g('TIKOR SURVEI').replace(/^'/, ''),
-              worklog: g('WORKLOG TERAKHIR'), tgl: g('TGL ORDER') });
+            if (!/KENDALA TEKNIK/i.test(g('KENDALA'))) return;
+            const hv = g('HASIL VALIDASI'), m = hv.match(/ODP-[A-Z]{3}-[A-Z]{2,3}\/\d+/i);
+            order.set(id, { id, nama: g('PELANGGAN'), sto: g('STO'), sub: g('SUB-KENDALA'), odp: m ? m[0].toUpperCase() : '',
+              tikor: g('TIKOR SURVEI').replace(/^'/, ''), worklog: hv, tgl: g('DATECREATED'),
+              stSol: g('STATUS SOLUSI'), sol: g('SOLUSI'), step: g('STEP'), bima: g('STATUS BIMA'),
+              tsel: g('UPDATE TIM TSEL'), proyek: [g('NAMA PROYEK'), g('STATUS PROYEK')].filter(Boolean).join(' · '), tglUpd: g('TANGGAL UPDATE') });
           });
         }
         const list = [...order.values()];
@@ -102,9 +116,11 @@ function vkendalaData() {
       const BLN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
       const bln = (() => { const m = String(o.tgl).match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); return m ? BLN[+m[2] - 1] + ' ' + m[3] : ''; })();
       const r = { ORDER_ID: o.id, PELANGGAN: o.nama, STO: o.sto, SUB_STATUS: o.sub, ODP_ORDER: o.odp, TIKOR_SURVEI: o.tikor,
-        WORKLOG: o.worklog, TGL_ORDER: o.tgl, BULAN_ORDER: bln, JML_ODP_250: '0', ODP_TERDEKAT: '', JARAK_JALAN_M: '', PORT: '', DAFTAR_ODP: '[]' };
+        WORKLOG: o.worklog, TGL_ORDER: o.tgl, BULAN_ORDER: bln,
+        STATUS_SOLUSI: o.stSol, SOLUSI: o.sol, STEP: o.step, STATUS_BIMA: o.bima, UPDATE_TSEL: o.tsel, PROYEK: o.proyek, TGL_UPDATE_HK: o.tglUpd, JML_ODP_250: '0', ODP_TERDEKAT: '', JARAK_JALAN_M: '', PORT: '', DAFTAR_ODP: '[]' };
       const t = vkTitik(o.tikor);
-      if (!t) { r.REKOMENDASI = VK_REK.TANPA; return r; }
+      if (!t) { r.REKOMENDASI = vkSudahPs(o.sol, o.bima) ? VK_REK.PS : VK_REK.TANPA; return r; }
+      if (vkSudahPs(o.sol, o.bima) && !VK_JENIS_JARAK.includes(String(o.sub).toUpperCase())) { r.REKOMENDASI = VK_REK.PS; return r; }
       if (!VK_JENIS_JARAK.includes(String(o.sub).toUpperCase())) { r.REKOMENDASI = VK_REK.BUKAN; return r; }
       const kand = odp.map(x => ({ x, gl: vkMeter(t[0], t[1], x.lat, x.lng) })).filter(k => k.gl <= VK_RADIUS)
         .sort((a, b) => a.gl - b.gl).slice(0, VK_MAKS_ODP);
@@ -127,6 +143,7 @@ function vkendalaData() {
       if (ok[0]) { r.ODP_TERDEKAT = ok[0].odp; r.JARAK_JALAN_M = String(ok[0].jalan); r.PORT = String(ok[0].port); }
       r.JML_ODP_250 = String(dalam.length);
       r.DAFTAR_ODP = JSON.stringify(dalam.map(h => [h.odp, h.jalan, h.port, h.lat, h.lng]));
+      if (vkSudahPs(o.sol, o.bima)) r.REKOMENDASI = VK_REK.PS;
       return r;
     },
 
@@ -148,6 +165,10 @@ function vkendalaData() {
     // ── Tampilan ──
     warnaTl(o) { return { 'Sudah diminta cek ke teknisi': '#ea580c', 'Valid kendala': '#15803d', 'Tidak valid, bisa dipasang': '#b91c1c' }[o.TL_STATUS] || '#9ca3af'; },
     labelTl(o) { return { 'Sudah diminta cek ke teknisi': 'Diminta cek', 'Valid kendala': 'Valid kendala', 'Tidak valid, bisa dipasang': 'Tidak valid' }[o.TL_STATUS] || 'Belum'; },
+    my(o) { return vkMy(o); },
+    labelMy(o) { const k = vkMy(o); if (k === 'PS') return 'Sudah PS'; if (k === 'BATAL') return 'Batal';
+      if (k === 'JALAN') return 'Masih ditangani' + (o.SOLUSI ? ': ' + o.SOLUSI + (o.STEP ? ' (' + o.STEP + ')' : '') : ' (belum ada solusi)'); return '–'; },
+    warnaMy(o) { return { PS: '#15803d', BATAL: '#6b7280', JALAN: '#2563eb' }[vkMy(o)] || '#9ca3af'; },
     kunci(o) { return Object.keys(VK_REK).find(k => VK_REK[k] === o.REKOMENDASI) || 'BUKAN'; },
     get stoList() { return [...new Set(this.rows.map(o => o.STO).filter(Boolean))].sort(); },
     get blnList() { return [...new Set(this.rows.map(o => o.BULAN_ORDER).filter(Boolean))]; },
@@ -166,7 +187,7 @@ function vkendalaData() {
     },
     get tampil() {
       const q = this.cari.trim().toUpperCase();
-      return this.rows.filter(o => (!this.fRek || this.kunci(o) === this.fRek) && (!this.fSto || o.STO === this.fSto) && (!this.fBln || o.BULAN_ORDER === this.fBln)
+      return this.rows.filter(o => (!this.fRek || this.kunci(o) === this.fRek) && (!this.fMy || vkMy(o) === this.fMy) && (!this.fSto || o.STO === this.fSto) && (!this.fBln || o.BULAN_ORDER === this.fBln)
         && (!this.fTl || (this.fTl === 'BELUM' ? !o.TL_STATUS : o.TL_STATUS === this.fTl))
         && (!q || (o.ORDER_ID + ' ' + o.PELANGGAN + ' ' + o.ODP_ORDER).toUpperCase().includes(q)))
         .sort((a, b) => (+a.JARAK_JALAN_M || 9e9) - (+b.JARAK_JALAN_M || 9e9));
@@ -176,13 +197,15 @@ function vkendalaData() {
     async unduh() {
       const XLSX = await this._lib('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js', 'XLSX');
       const maks = Math.max(1, ...this.rows.map(o => o._odp.length));
-      const H = ['ID Order', 'Pelanggan', 'STO', 'Bulan order', 'Jenis kendala', 'ODP di order', 'Titik survei MyTIF', 'Rekomendasi',
+      const H = ['ID Order', 'Pelanggan', 'STO', 'Bulan order', 'Jenis kendala', 'ODP disebut di hasil validasi', 'Titik survei MyTIF', 'Rekomendasi',
         'Jumlah ODP tersedia dalam 250 meter lewat jalan', 'ODP tersedia terdekat', 'Jarak lewat jalan (meter)', 'Port tersedia',
         ...Array.from({ length: maks }, (_, i) => `ODP tersedia ke-${i + 1} (jarak lewat jalan, port)`),
-        'Status tindak lanjut', 'Catatan tindak lanjut', 'Diubah oleh', 'Waktu diubah', 'Worklog terakhir MyTIF', 'Tanggal order', 'Pertama ditandai', 'Terakhir dicek'];
+        'Status di MyTIF', 'Solusi', 'Tahap solusi', 'Status BIMA', 'Update Tim TSEL', 'Proyek iHLD', 'Tanggal update House Keeping',
+        'Status tindak lanjut', 'Catatan tindak lanjut', 'Diubah oleh', 'Waktu diubah', 'Hasil validasi MyTIF', 'Tanggal order', 'Pertama ditandai', 'Terakhir dicek'];
       const baris = o => [o.ORDER_ID, o.PELANGGAN, o.STO, o.BULAN_ORDER, o.SUB_STATUS, o.ODP_ORDER, o.TIKOR_SURVEI, o.REKOMENDASI,
         +o.JML_ODP_250 || 0, o.ODP_TERDEKAT, o.JARAK_JALAN_M === '' ? '' : +o.JARAK_JALAN_M, o.PORT === '' ? '' : +o.PORT,
         ...Array.from({ length: maks }, (_, i) => o._odp[i] ? `${o._odp[i][0]} (${o._odp[i][1]} meter, ${o._odp[i][2]} port)` : ''),
+        this.labelMy(o), o.SOLUSI, o.STEP, o.STATUS_BIMA, o.UPDATE_TSEL, o.PROYEK, o.TGL_UPDATE_HK,
         o.TL_STATUS || 'Belum ditindaklanjuti', o.TL_CATATAN, o.TL_OLEH, o.TL_AT, o.WORKLOG, o.TGL_ORDER, o.PERTAMA_DITANDAI, o.DICEK_AT];
       const urut = [...this.rows].sort((a, b) => (+a.JARAK_JALAN_M || 9e9) - (+b.JARAK_JALAN_M || 9e9));
       const wb = XLSX.utils.book_new();

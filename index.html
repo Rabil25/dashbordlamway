@@ -3325,7 +3325,7 @@
       <div class="page" :class="{active:page==='vkendala'}" x-show="page==='vkendala' && currentUser" x-data="vkendalaData()">
         <div class="section-hdr">
           <div class="section-title">Validasi Kendala Teknik</div>
-          <div class="section-sub">Unggah file Database Provisioning dari MyTIF. Untuk setiap order kendala teknik, dashboard mencari ODP dengan port tersedia dalam 250 meter lewat jalan dari titik survei rumah pelanggan. Hasil dan status tindak lanjut tersimpan, jadi tidak perlu meminta cek dua kali.</div>
+          <div class="section-sub">Unggah file House Keeping dari MyTIF (saringan Status Solusi: OPEN, PROGRES dan CLOSED). Untuk setiap order kendala teknik, dashboard mencari ODP dengan port tersedia dalam 250 meter lewat jalan dari titik survei rumah pelanggan. Hasil dan status tindak lanjut tersimpan, jadi tidak perlu meminta cek dua kali.</div>
         </div>
         <div class="card" style="padding:16px;margin-bottom:14px">
           <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
@@ -3334,7 +3334,7 @@
             <button type="button" class="btn" @click="muatData()" :disabled="muat||busy">↻ Muat ulang hasil tersimpan</button>
             <button type="button" class="btn" @click="unduh()" :disabled="!rows.length">⬇ Unduh Excel</button>
           </div>
-          <div style="font-size:11px;color:var(--text-3);margin-top:8px">Bisa beberapa file sekaligus. Yang dihitung hanya order berstatus KENDALA TEKNIK. Sekitar 1 detik per order (batas server peta). Yang dikirim ke server peta hanya koordinat, tanpa nama atau ID order.</div>
+          <div style="font-size:11px;color:var(--text-3);margin-top:8px">Bisa beberapa file sekaligus. Yang dihitung hanya order dengan kendala KENDALA TEKNIK. Order yang sudah PS ditandai tersendiri. Sekitar 1 detik per order (batas server peta). Yang dikirim ke server peta hanya koordinat, tanpa nama atau ID order.</div>
           <div x-show="busy" style="margin-top:10px"><div style="height:6px;background:var(--border,#ddd);border-radius:3px;overflow:hidden"><div style="height:100%;background:var(--brand,#c0152a)" :style="'width:'+(progMax?Math.round(prog/progMax*100):0)+'%'"></div></div></div>
           <div x-show="status" x-text="status" style="font-size:12px;margin-top:8px"></div>
           <div x-show="muat" style="font-size:12px;margin-top:8px">Memuat hasil tersimpan…</div>
@@ -3376,7 +3376,7 @@
 
             <!-- 1. Kotak ringkasan -->
             <div class="vk-kartu">
-              <template x-for="k in [['','Semua order dicek','total','#374151'],['PERLU','Perlu dicek ulang teknisi','PERLU','#b91c1c'],['MANUAL','Perlu dicek manual (peta kurang lengkap)','MANUAL','#b45309'],['WAJAR','Kendala wajar','WAJAR','#15803d'],['BUKAN','Bukan soal jarak ODP','BUKAN','#6b7280']]" :key="k[2]">
+              <template x-for="k in [['','Semua order dicek','total','#374151'],['PERLU','Perlu dicek ulang teknisi','PERLU','#b91c1c'],['MANUAL','Perlu dicek manual (peta kurang lengkap)','MANUAL','#b45309'],['WAJAR','Kendala wajar','WAJAR','#15803d'],['BUKAN','Bukan soal jarak ODP','BUKAN','#6b7280'],['PS','Sudah PS','PS','#0e7490']]" :key="k[2]">
                 <div class="card vk-k" :class="{on:fRek===k[0]}" :style="'--c:'+k[3]" @click="fRek=k[0];fTl=''">
                   <div class="l" x-text="k[1]"></div>
                   <div class="n" x-text="ringkas[k[2]]"></div>
@@ -3419,7 +3419,8 @@
             <!-- 4–5. Penyaring + tabel -->
             <div class="card" style="padding:14px 16px">
               <div class="vk-f">
-                <div><label>Rekomendasi</label><select x-model="fRek"><option value="">Semua rekomendasi</option><option value="PERLU">Perlu dicek ulang teknisi</option><option value="MANUAL">Perlu dicek manual</option><option value="WAJAR">Kendala wajar</option><option value="BUKAN">Bukan soal jarak ODP</option><option value="TANPA">Titik survei kosong</option></select></div>
+                <div><label>Rekomendasi</label><select x-model="fRek"><option value="">Semua rekomendasi</option><option value="PERLU">Perlu dicek ulang teknisi</option><option value="MANUAL">Perlu dicek manual</option><option value="WAJAR">Kendala wajar</option><option value="BUKAN">Bukan soal jarak ODP</option><option value="TANPA">Titik survei kosong</option><option value="PS">Sudah PS</option></select></div>
+                <div><label>Status di MyTIF</label><select x-model="fMy"><option value="">Semua status</option><option value="JALAN">Masih ditangani</option><option value="BATAL">Batal</option><option value="PS">Sudah PS</option></select></div>
                 <div><label>Status tindak lanjut</label><select x-model="fTl"><option value="">Semua status</option><option value="BELUM">Belum ditindaklanjuti</option><option>Sudah diminta cek ke teknisi</option><option>Valid kendala</option><option>Tidak valid, bisa dipasang</option></select></div>
                 <div><label>STO</label><select x-model="fSto"><option value="">Semua STO</option><template x-for="s in stoList" :key="s"><option :value="s" x-text="s"></option></template></select></div>
                 <div><label>Bulan order</label><select x-model="fBln"><option value="">Semua bulan</option><template x-for="b in blnList" :key="b"><option :value="b" x-text="b"></option></template></select></div>
@@ -3427,16 +3428,17 @@
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
                 <div style="font-size:13px"><b x-text="tampil.length"></b> order</div>
-                <button type="button" class="btn" style="font-size:12px;padding:4px 10px" x-show="fRek||fTl||fSto||fBln||cari" @click="fRek='';fTl='';fSto='';fBln='';cari=''">✕ Hapus saringan</button>
+                <button type="button" class="btn" style="font-size:12px;padding:4px 10px" x-show="fRek||fMy||fTl||fSto||fBln||cari" @click="fRek='';fMy='';fTl='';fSto='';fBln='';cari=''">✕ Hapus saringan</button>
               </div>
               <div class="vk-tbw" style="overflow-x:auto">
               <table class="sfp-tbl vk-tb" style="font-size:12px;width:100%">
-                <thead><tr><th>Order</th><th>Tindak lanjut</th><th>STO</th><th>Jenis kendala</th><th>ODP tersedia terdekat</th><th style="text-align:right">Jarak lewat jalan</th><th style="text-align:right">Port</th><th style="text-align:right">ODP dalam 250 meter</th></tr></thead>
+                <thead><tr><th>Order</th><th>Tindak lanjut</th><th>Status di MyTIF</th><th>STO</th><th>Jenis kendala</th><th>ODP tersedia terdekat</th><th style="text-align:right">Jarak lewat jalan</th><th style="text-align:right">Port</th><th style="text-align:right">ODP dalam 250 meter</th></tr></thead>
                 <tbody>
                   <template x-for="o in tampil.slice(0,300)" :key="o.ORDER_ID">
                     <tr :style="'--c:'+warnaTl(o)" @click="buka=o.ORDER_ID">
                       <td><div style="font-weight:700" x-text="o.PELANGGAN"></div><div style="font-size:11px;color:var(--text-3);word-break:break-all" x-text="o.ORDER_ID"></div><div style="font-size:11px;color:var(--text-3)" x-text="o.TGL_ORDER"></div></td>
                       <td><span class="vk-lbl" :style="'--c:'+warnaTl(o)" x-text="labelTl(o)"></span></td>
+                      <td style="max-width:180px"><span style="font-weight:700" :style="'color:'+warnaMy(o)" x-text="labelMy(o)"></span></td>
                       <td style="font-weight:600" x-text="o.STO"></td><td x-text="o.SUB_STATUS"></td><td x-text="o.ODP_TERDEKAT||'–'"></td>
                       <td style="text-align:right" :class="{'vk-dekat': o.JARAK_JALAN_M!=='' && +o.JARAK_JALAN_M<100 && kunci(o)==='PERLU'}" x-text="o.JARAK_JALAN_M ? o.JARAK_JALAN_M+' meter' : '–'"></td>
                       <td style="text-align:right" x-text="o.PORT||'–'"></td><td style="text-align:right" x-text="o.JML_ODP_250"></td>
@@ -3450,6 +3452,7 @@
                   <div class="card vk-c" :style="'--c:'+warnaTl(o)" @click="buka=o.ORDER_ID">
                     <div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start"><b x-text="o.PELANGGAN"></b><span class="vk-lbl" :style="'--c:'+warnaTl(o)" x-text="o.TL_STATUS||'Belum ditindaklanjuti'"></span></div>
                     <div style="font-size:11px;color:var(--text-3)" x-text="o.ORDER_ID+' · STO '+o.STO+' · '+o.SUB_STATUS"></div>
+                    <div style="font-size:11px;font-weight:700" :style="'color:'+warnaMy(o)" x-text="labelMy(o)"></div>
                     <div style="font-size:13px;margin-top:4px" x-show="o.ODP_TERDEKAT"><span x-text="o.ODP_TERDEKAT"></span> · <span :class="{'vk-dekat': +o.JARAK_JALAN_M<100 && kunci(o)==='PERLU'}" x-text="o.JARAK_JALAN_M+' meter'"></span> · <span x-text="o.PORT+' port'"></span> · <span x-text="o.JML_ODP_250+' ODP dalam 250 meter'"></span></div>
                   </div>
                 </template>
@@ -3464,12 +3467,15 @@
                     <div style="display:flex;justify-content:space-between;gap:8px"><b x-text="o.PELANGGAN"></b><button type="button" class="btn" @click="buka=''">✕</button></div>
                     <div style="font-size:12px;color:var(--text-2);display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span x-text="o.ORDER_ID"></span>
                       <button type="button" class="btn" style="padding:2px 8px;font-size:11px" @click="salin(o.ORDER_ID,'ID order')">📋 Salin ID order</button>
-                      <span x-text="'· STO '+o.STO+' · '+o.SUB_STATUS+' · ODP di order: '+o.ODP_ORDER"></span></div>
+                      <span x-text="'· STO '+o.STO+' · '+o.SUB_STATUS+(o.ODP_ORDER?' · ODP di hasil validasi: '+o.ODP_ORDER:'')"></span></div>
+                    <div style="font-size:12px;margin-top:4px"><b>Status di MyTIF:</b> <span style="font-weight:700" :style="'color:'+warnaMy(o)" x-text="labelMy(o)"></span> <span x-show="o.STATUS_BIMA" x-text="'· BIMA '+o.STATUS_BIMA"></span> <span x-show="o.TGL_UPDATE_HK" x-text="'· update '+o.TGL_UPDATE_HK"></span></div>
+                    <div style="font-size:12px" x-show="o.UPDATE_TSEL"><b>Update Tim TSEL:</b> <span x-text="o.UPDATE_TSEL"></span></div>
+                    <div style="font-size:12px" x-show="o.PROYEK"><b>Proyek iHLD:</b> <span x-text="o.PROYEK"></span></div>
                     <div style="font-size:12px;margin-top:4px"><b>Rekomendasi:</b> <span x-text="o.REKOMENDASI"></span></div>
                     <div style="font-size:12px;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><b>Titik survei:</b> <span x-text="o.TIKOR_SURVEI"></span>
                       <button type="button" class="btn" style="padding:2px 8px;font-size:11px" x-show="o.TIKOR_SURVEI" @click="salin(o.TIKOR_SURVEI,'Titik survei')">📋 Salin titik</button></div>
                     <div x-show="disalin" x-text="disalin" style="font-size:11px;color:#15803d"></div>
-                    <div style="font-size:12px" x-show="o.WORKLOG"><b>Worklog terakhir MyTIF:</b> <span x-text="o.WORKLOG"></span></div>
+                    <div style="font-size:12px" x-show="o.WORKLOG"><b>Hasil validasi MyTIF:</b> <span x-text="o.WORKLOG"></span></div>
                     <table class="sfp-tbl" style="font-size:12px;margin-top:8px" x-show="o._odp.length">
                       <thead><tr><th>ODP tersedia dalam 250 meter</th><th style="text-align:right">Jarak lewat jalan</th><th style="text-align:right">Port</th><th></th></tr></thead>
                       <tbody><template x-for="h in o._odp" :key="h[0]"><tr><td x-text="h[0]"></td><td style="text-align:right" x-text="h[1]+' meter'"></td><td style="text-align:right" x-text="h[2]"></td><td><a :href="peta(o,h)" target="_blank" rel="noopener">Lihat di peta</a></td></tr></template></tbody>

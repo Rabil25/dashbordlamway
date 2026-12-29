@@ -1133,8 +1133,10 @@ function djpHpSave_(params, jenis) {
 // ================================================================
 const VK_HEAD = ['ORDER_ID','PELANGGAN','STO','SUB_STATUS','ODP_ORDER','TIKOR_SURVEI','REKOMENDASI','JML_ODP_250',
   'ODP_TERDEKAT','JARAK_JALAN_M','PORT','DAFTAR_ODP','WORKLOG','TGL_ORDER','BULAN_ORDER','DICEK_AT','DICEK_OLEH',
-  'PERTAMA_DITANDAI','TL_STATUS','TL_CATATAN','TL_OLEH','TL_AT'];
-const VK_TL = VK_HEAD.indexOf('TL_STATUS');   // kolom tindak lanjut mulai dari sini (dipertahankan saat simpan ulang)
+  'PERTAMA_DITANDAI','TL_STATUS','TL_CATATAN','TL_OLEH','TL_AT',
+  'STATUS_SOLUSI','SOLUSI','STEP','STATUS_BIMA','UPDATE_TSEL','PROYEK','TGL_UPDATE_HK'];   // kolom House Keeping (ditambahkan di belakang)
+const VK_TL = VK_HEAD.indexOf('TL_STATUS');   // posisi kolom tindak lanjut (dipakai djpVkStatus_)
+const VK_TL_KOL = ['TL_STATUS','TL_CATATAN','TL_OLEH','TL_AT'];   // dipertahankan saat simpan ulang
 
 function vkSheet_() {
   const ss = SpreadsheetApp.openById(DJP_CONFIG.SHEET_ID);
@@ -1144,6 +1146,8 @@ function vkSheet_() {
     ws.getRange(1, 1, 1, VK_HEAD.length).setValues([VK_HEAD]).setFontWeight('bold');
     ws.setFrozenRows(1);
     ws.getRange(1, 1, ws.getMaxRows(), VK_HEAD.length).setNumberFormat('@');
+  } else if (ws.getLastColumn() < VK_HEAD.length) {   // sheet lama: tambah judul kolom baru di belakang
+    ws.getRange(1, 1, 1, VK_HEAD.length).setValues([VK_HEAD]).setFontWeight('bold');
   }
   return ws;
 }
@@ -1174,7 +1178,7 @@ function djpVkSave_(params) {
       const i = pos[o.ORDER_ID], old = i === undefined ? null : lama[i];
       const perlu = /^Perlu dicek ulang/i.test(o.REKOMENDASI || '');
       const r = VK_HEAD.map((h, j) => {
-        if (j >= VK_TL) return old ? old[j] : '';                     // status tindak lanjut tidak disentuh
+        if (VK_TL_KOL.indexOf(h) !== -1) return old ? old[j] : '';   // status tindak lanjut tidak disentuh
         if (h === 'DICEK_AT') return now;
         if (h === 'DICEK_OLEH') return auth.user.username;
         if (h === 'PERTAMA_DITANDAI') return (old && old[j]) || (perlu ? now : '');
